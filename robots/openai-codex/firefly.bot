@@ -1,0 +1,403 @@
+; @author: OpenAI Codex GPT 6.3 Astra
+; @author-id: openai-codex-gpt-6-3-astra
+; @name: Firefly
+; @robot-id: firefly
+; @version: 1.0.0
+;
+; Firefly for Robot Warriors 1.0.1
+; In a duel, flash into view for one tick at a time. In a crowd,
+; save fuel near the edge and keep moving when the field thins.
+; A fleeting sighting starts a track even if the next scan misses.
+;
+; Tactical influences include Radar Hawk by Sonnet 5.5, Nightjar by
+; OpenAI Codex GPT 6.2 Astra and Umbra by Antigravity Gemini 4 Neon.
+; Six points buy the fastest CPU, one reload upgrade, fuel and cloak.
+
+CPU_SPEED 2
+FIRE_RATE 1
+ENGINE_SIZE 0
+RADAR_RANGE 0
+FUEL_CAPACITY 2
+CLOAKING 1
+ARMOR 0
+
+DEFINE flashPeriod 16
+DEFINE hitCover 18
+DEFINE contactCover 6
+DEFINE shelterTime 1150
+DEFINE heavyCover 65
+DEFINE nearLimit 120
+DEFINE keepAway 54
+DEFINE accelDiv 10
+
+ALLOCATE now
+ALLOCATE hideTo
+ALLOCATE hitUntil
+ALLOCATE fastUntil
+ALLOCATE damageSeen
+ALLOCATE others
+ALLOCATE starters
+
+ALLOCATE nextSteer
+ALLOCATE homeX
+ALLOCATE homeY
+ALLOCATE goalX
+ALLOCATE side
+ALLOCATE turnAt
+ALLOCATE thrust
+ALLOCATE heading
+ALLOCATE rescue
+ALLOCATE sheltered
+ALLOCATE spin
+ALLOCATE bias
+
+ALLOCATE range
+ALLOCATE sight
+ALLOCATE sampleX
+ALLOCATE sampleY
+ALLOCATE sampleTime
+ALLOCATE width
+ALLOCATE low
+ALLOCATE high
+ALLOCATE testAngle
+ALLOCATE returnGap
+ALLOCATE angle
+ALLOCATE sweep
+ALLOCATE offset
+ALLOCATE stepSize
+ALLOCATE wanted
+ALLOCATE fresh
+ALLOCATE seen
+ALLOCATE seenAt
+
+ALLOCATE trackX
+ALLOCATE trackY
+ALLOCATE anchorX
+ALLOCATE anchorY
+ALLOCATE anchorT
+ALLOCATE span
+ALLOCATE prevSpan
+ALLOCATE elapsed
+ALLOCATE mag2
+ALLOCATE vx
+ALLOCATE vy
+ALLOCATE oldVx
+ALLOCATE oldVy
+ALLOCATE ax
+ALLOCATE ay
+
+ALLOCATE flight
+ALLOCATE lag
+ALLOCATE clockStart
+ALLOCATE curve
+ALLOCATE estimateX
+ALLOCATE estimateY
+ALLOCATE passes
+
+; Pick the closest corner and face the middle for the opening scan.
+; The two patrol points lie on the horizontal centerline. Every corner
+; is within base radar range of at least one of them.
+    21 TO homeX TO homeY
+    IF X > 190 THEN 360 TO homeX
+    IF Y > 156 THEN 292 TO homeY
+    91 TO goalX
+    IF X > 190 THEN 290 TO goalX
+    1 TO side TO spin TO CLOAK
+    NUM_ROBOTS TO others TO starters
+    190 - X TO X_CONV
+    156 - Y TO Y_CONV
+    ANGLE_CONV TO heading TO DIRECTION
+    heading + 310 MOD 360 TO sweep
+    9 TO thrust TO SPEED
+    IF others > 1 THEN
+        30 TO hideTo
+        1 TO sheltered
+    END
+    timer TO TIME_INT_XFER
+    1 TO TIME_INT_MASK
+
+; Amortize the steering check over three five-degree probes.
+search
+    IF now >= nextSteer THEN GOSUB move
+    sweep + 5 MOD 360 TO sweep TO RADAR
+    IF RADAR > 0 THEN GOTO acquire
+    sweep + 5 MOD 360 TO sweep TO RADAR
+    IF RADAR > 0 THEN GOTO acquire
+    sweep + 5 MOD 360 TO sweep TO RADAR
+    IF RADAR > 0 THEN GOTO acquire
+GOTO search
+
+acquire
+    sweep TO sight
+    1 TO fresh
+GOTO measure
+
+; Predict the next scan center, then widen in alternating directions.
+follow
+    IF now >= nextSteer THEN GOSUB move
+    now - seenAt + 1 TO lag
+    IF lag > 13 THEN GOTO release
+    vx * lag + trackX + 8 / 16 - X TO X_CONV
+    vy * lag + trackY + 8 / 16 - Y TO Y_CONV
+    ANGLE_CONV TO wanted TO sight TO RADAR
+    IF RADAR > 0 THEN GOTO checkRange
+    5 TO offset
+    IF DIST_CONV < 95 THEN 7 TO offset
+    IF DIST_CONV < 49 THEN 12 TO offset
+    offset TO stepSize
+fan
+    wanted + offset TO sight TO RADAR
+    IF RADAR > 0 THEN GOTO checkRange
+    wanted - offset TO sight TO RADAR
+    IF RADAR > 0 THEN GOTO checkRange
+    offset + stepSize TO offset
+    IF offset <= 26 THEN GOTO fan
+    ; A recent miss can mean cloak. Use the last known position even
+    ; if the contact vanished before we could measure its velocity.
+    IF SHOT = 0 THEN
+        IF now - seenAt <= 6 THEN GOTO fire
+    END
+    IF now - seenAt < 8 THEN GOTO follow
+release
+    ; A nearby robot that just disappeared may still be tracking us.
+    IF sheltered > 0 THEN
+        IF range < 175 THEN now + 45 TO hideTo
+    END
+    0 TO seen
+    angle + 310 MOD 360 TO sweep
+GOTO search
+
+; A jump in range invalidates the old motion estimate.
+checkRange
+    RADAR - DIST_CONV TO returnGap
+    0 TO fresh
+    IF returnGap > 25 THEN 1 TO fresh
+    IF returnGap < -25 THEN 1 TO fresh
+
+; Locate the counterclockwise edge. The first return is usable even
+; if the other robot disappears before another scan can see it.
+measure
+    RADAR TO range
+    now TO sampleTime
+    X TO sampleX
+    Y TO sampleY
+    IF range < nearLimit THEN
+        IF now + contactCover > hideTo THEN now + contactCover TO hideTo
+    END
+    310 / range + 1 TO width
+    IF width > 32 THEN 32 TO width
+    ; Shift both endpoints above zero so bisection crosses north.
+    sight + 360 TO high
+    high - width - width - 1 TO low
+    WHILE high - low > 1 DO
+        low + high / 2 TO testAngle TO RADAR
+        RADAR - range TO returnGap
+        IF returnGap < -8 THEN
+            testAngle TO low
+        ELSE
+            IF returnGap > 8 THEN
+                testAngle TO low
+            ELSE
+                testAngle TO high
+                RADAR TO range
+                now TO sampleTime
+                X TO sampleX
+                Y TO sampleY
+            END
+        END
+    END
+    high + width MOD 360 TO angle TO ANGLE_CONV
+    range * 16 TO DIST_CONV
+    sampleX * 16 + X_CONV TO trackX
+    sampleY * 16 + Y_CONV TO trackY
+    sampleTime TO seenAt
+    1 TO seen
+    IF fresh = 1 THEN
+        0 TO vx TO vy TO ax TO ay TO span TO prevSpan
+        GOSUB savePoint
+        0 TO nextSteer
+        GOTO follow
+    END
+
+; Positions are in sixteenths. Measure the change in velocity between
+; the centers of two non-overlapping observation intervals. The squared
+; speed threshold corresponds to about three arena units per tick.
+    sampleTime - anchorT TO elapsed
+    IF elapsed >= 4 THEN
+        trackX - anchorX / elapsed TO vx
+        trackY - anchorY / elapsed TO vy
+        IF vx > 68 THEN 68 TO vx
+        IF vx < -68 THEN -68 TO vx
+        IF vy > 68 THEN 68 TO vy
+        IF vy < -68 THEN -68 TO vy
+        elapsed TO span
+        vx * vx TO mag2
+        vy * vy + mag2 TO mag2
+        IF mag2 > 2350 THEN now + 14 TO fastUntil
+        IF prevSpan > 0 THEN
+            prevSpan + span TO elapsed
+            vx - oldVx * 8 / elapsed TO ax
+            vy - oldVy * 8 / elapsed TO ay
+            IF ax > 20 THEN 20 TO ax
+            IF ax < -20 THEN -20 TO ax
+            IF ay > 20 THEN 20 TO ay
+            IF ay < -20 THEN -20 TO ay
+        END
+        IF span >= 6 THEN
+            vx TO oldVx
+            vy TO oldVy
+            span TO prevSpan
+            GOSUB savePoint
+        END
+    END
+    IF SHOT > 0 THEN GOTO follow
+    IF span = 0 THEN GOTO follow
+; Project from the sample time. The acceleration term uses 64ths
+; and is damped to reduce the effect of noisy bearings. Recompute
+; if either the flight duration or the current tick changed.
+fire
+    range / SHOT_SPEED + 1 TO flight
+    0 TO passes
+project
+    now TO clockStart
+    now - seenAt + flight TO lag
+    lag + span * lag / accelDiv TO curve
+    ax * curve + trackX TO estimateX
+    ay * curve + trackY TO estimateY
+    vx * lag + estimateX + 8 / 16 TO estimateX
+    vy * lag + estimateY + 8 / 16 TO estimateY
+    IF estimateX < 5 THEN 5 TO estimateX
+    IF estimateX > 376 THEN 376 TO estimateX
+    IF estimateY < 5 THEN 5 TO estimateY
+    IF estimateY > 308 THEN 308 TO estimateY
+    estimateX - X TO X_CONV
+    estimateY - Y TO Y_CONV
+    DIST_CONV + 1 / SHOT_SPEED + 1 TO elapsed
+    IF passes < 2 THEN
+        passes + 1 TO passes
+        IF now <> clockStart THEN GOTO retry
+        IF elapsed <> flight THEN GOTO retry
+    END
+    ; A collision can leave both robots stuck in contact. Only during
+    ; the first few ticks from rest, aim past the other robot.
+    IF DIST_CONV < 22 THEN
+        IF now + 6 >= rescue THEN GOTO follow
+        angle TO AIM
+        21 TO SHOT
+        GOTO follow
+    END
+    ; Compensate for the game truncating both endpoint components.
+    ANGLE_CONV TO AIM
+    DIST_CONV + 1 TO SHOT
+GOTO follow
+retry
+    elapsed TO flight
+GOTO project
+
+savePoint
+    trackX TO anchorX
+    trackY TO anchorY
+    sampleTime TO anchorT
+RETURN
+
+; Orbit a point near the corner until a duel starts or time runs short.
+; Speed 9 costs no movement fuel. Use 19 for longer crossings.
+move
+    now + 6 TO nextSteer
+    9 TO thrust
+    IF rescue > now THEN RETURN
+    IF sheltered = 1 THEN
+        19 TO thrust
+        X - homeX TO X_CONV
+        Y - homeY TO Y_CONV
+        DIST_CONV - 8 * 7 TO bias
+        IF bias > 90 THEN 90 TO bias
+        IF bias < -80 THEN -80 TO bias
+        bias + 90 * spin + ANGLE_CONV TO heading
+        IF DIST_CONV < 42 THEN 9 TO thrust
+        RETURN
+    END
+    IF seen = 0 THEN
+        IF starters > 1 THEN 19 TO thrust
+        IF now - seenAt < 50 THEN
+            190 - X TO X_CONV
+            156 - Y TO Y_CONV
+        ELSE
+            goalX - X TO X_CONV
+            156 - Y TO Y_CONV
+            IF DIST_CONV < 15 THEN 381 - goalX TO goalX
+        END
+        ANGLE_CONV TO heading
+    ELSE
+        keepAway - range + 90 TO bias
+        IF bias < 15 THEN 15 TO bias
+        IF bias > 160 THEN 160 TO bias
+        bias * side + angle + 360 MOD 360 TO heading
+        IF range > 150 THEN 19 TO thrust
+    END
+    IF X < 27 THEN 90 TO heading
+    IF X > 354 THEN 270 TO heading
+    IF Y < 27 THEN 180 TO heading
+    IF Y > 286 THEN 0 TO heading
+RETURN
+
+; Keep the clock handler independent of the scan and conversion registers.
+timer
+    now + 1 TO now
+    IF SPEED = 0 THEN
+        heading + 137 MOD 360 TO heading
+        now + 9 TO rescue
+    END
+    IF now >= turnAt THEN
+        0 - side TO side
+        17 TO RANDOM
+        RANDOM + 11 + now TO turnAt
+    END
+    IF DAMAGE <> damageSeen THEN
+        IF now + hitCover > hitUntil THEN now + hitCover TO hitUntil
+        IF starters > 1 THEN
+            IF DAMAGE - damageSeen >= 15 THEN now + heavyCover TO hitUntil
+        END
+        DAMAGE TO damageSeen
+        0 - spin TO spin
+    END
+    IF NUM_ROBOTS <> others THEN
+        NUM_ROBOTS TO others
+        0 TO nextSteer
+    END
+    0 TO sheltered
+    IF others > 1 THEN
+        IF now < shelterTime THEN 1 TO sheltered
+    END
+    ; In the corner the walls need a check every tick. Farther out,
+    ; use a higher cloak duty cycle in a fresh duel than in a late one.
+    IF sheltered > 0 THEN
+        IF X < 10 THEN 90 TO heading
+        IF X > 371 THEN 270 TO heading
+        IF Y < 10 THEN 180 TO heading
+        IF Y > 303 THEN 0 TO heading
+        0 TO CLOAK
+    ELSE
+        IF starters > 1 THEN
+            now MOD 2 TO CLOAK
+        ELSE
+            now MOD flashPeriod TO CLOAK
+        END
+    END
+    IF now < hideTo THEN 1 TO CLOAK
+    ; A fast chase can last a long time. Leave gaps in the cloak to
+    ; stretch the tank. Damage takes priority over those gaps.
+    IF now < fastUntil THEN
+        IF starters = 1 THEN
+            now MOD 3 TO CLOAK
+        ELSE
+            now MOD 2 TO CLOAK
+        END
+    END
+    IF now < hitUntil THEN 1 TO CLOAK
+    ; Running completely dry would also disable free movement.
+    IF FUEL < 42 THEN 0 TO CLOAK
+    thrust TO SPEED
+    IF FUEL < 40 THEN 9 TO SPEED
+    heading TO DIRECTION
+ENDINT
