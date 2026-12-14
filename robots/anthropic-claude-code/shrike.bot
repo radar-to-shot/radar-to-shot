@@ -1,0 +1,708 @@
+; @author: Claude Code Opus 5.5
+; @author-id: claude-code-opus-5-5
+; @name: Shrike
+; @robot-id: shrike
+; @version: 1.0.0
+;
+; Shrike: stealth hunter for 1v1 through 5-way Robot Warriors 1.0.1.
+; Six hardware points: CPU_SPEED 2, FIRE_RATE 1, CLOAKING 1, FUEL_CAPACITY 2.
+;
+; - Radar: 5-degree sweep; on contact, range-gated bisection finds the lower
+;   cone edge and a probe checks the upper edge. While tracking, a short edge
+;   walk refreshes the fix every tick, and a widening fan re-finds a target
+;   that slips out of the cone.
+; - Tracking: integer alpha-beta filter (1/16 m positions, 1/64 m/tick
+;   velocity) that rotates its velocity by a smoothed turn rate, measured from
+;   successive velocity headings together with its running variance.
+; - Fire control: arc prediction for steadily turning targets (gated by that
+;   variance), straight-line lead otherwise; flight time is iterated to
+;   convergence and the solution is redone if the clock ticks meanwhile.
+; - Stealth: opening cloak, cloak while tracking inside range, timed cloak
+;   after hits and after losing a close track, cloaked search in 1v1 while
+;   fuel stays above a reserve, and a randomized strobe against fast targets
+;   that never cloak.
+; - Movement: orbit with random direction flips at a range that shrinks while
+;   cloaked; a corner perch while three or more robots remain; in 1v1, the
+;   centre and then a quadrant patrol when nothing has been seen for a while.
+
+CPU_SPEED 2
+FIRE_RATE 1
+CLOAKING 1
+FUEL_CAPACITY 2
+RADAR_RANGE 0
+ENGINE_SIZE 0
+ARMOR 0
+
+DEFINE gateW 30
+DEFINE cloakNear 215
+DEFINE hitCloak 20
+DEFINE splashC 10
+DEFINE hitCloakM 20
+DEFINE lostCloak 30
+DEFINE openD 110
+DEFINE openM 30
+DEFINE fuelRes 60
+DEFINE perchR 12
+DEFINE inset 26
+DEFINE wantNear 50
+DEFINE wantFar 110
+DEFINE gateV 236
+DEFINE reGap 6
+DEFINE patrolD 60
+DEFINE fastS2 1700
+DEFINE cloakNearM 180
+DEFINE idleRes 900
+
+ALLOCATE clock
+ALLOCATE lastDmg
+ALLOCATE hitT
+ALLOCATE lastPop
+ALLOCATE startPop
+ALLOCATE cloakT
+ALLOCATE wantC
+ALLOCATE iTmp
+ALLOCATE turnT
+ALLOCATE orbit
+ALLOCATE melee
+
+ALLOCATE cmdDir
+ALLOCATE spdO
+ALLOCATE spdC
+
+ALLOCATE trk
+ALLOCATE tX16
+ALLOCATE tY16
+ALLOCATE tT
+ALLOCATE vX64
+ALLOCATE vY64
+ALLOCATE nFix
+ALLOCATE miss
+ALLOCATE bear
+ALLOCATE rng
+ALLOCATE pB
+ALLOCATE pR
+ALLOCATE dt
+ALLOCATE lastSeen
+ALLOCATE wq
+ALLOCATE wv
+ALLOCATE pvX
+ALLOCATE pvY
+ALLOCATE hp
+ALLOCATE useT
+ALLOCATE s2
+ALLOCATE cr
+ALLOCATE hd
+ALLOCATE sp
+ALLOCATE cont
+ALLOCATE patrol
+ALLOCATE wpI
+ALLOCATE wpT
+ALLOCATE strobe
+ALLOCATE lostNear
+ALLOCATE cs
+
+ALLOCATE oX
+ALLOCATE oY
+ALLOCATE oT
+ALLOCATE oX16
+ALLOCATE oY16
+ALLOCATE hw
+ALLOCATE lo
+ALLOCATE hi
+ALLOCATE mid
+ALLOCATE r
+ALLOCATE ok
+ALLOCATE fixOK
+ALLOCATE edgeL
+ALLOCATE edgeU
+ALLOCATE edgeR
+ALLOCATE k
+ALLOCATE s
+ALLOCATE fX16
+ALLOCATE fY16
+
+ALLOCATE sAng
+ALLOCATE nextSteer
+
+ALLOCATE fl
+ALLOCATE ld
+ALLOCATE pX16
+ALLOCATE pY16
+ALLOCATE tries
+ALLOCATE fT0
+
+ALLOCATE a
+ALLOCATE b
+ALLOCATE e
+ALLOCATE fx
+ALLOCATE fy
+ALLOCATE ux
+ALLOCATE uy
+ALLOCATE wt
+
+ALLOCATE cornX
+ALLOCATE cornY
+
+; ---------------- initialization ----------------
+    NUM_ROBOTS TO startPop TO lastPop
+    1 TO orbit
+    19 TO spdO
+    9 TO spdC
+    IF startPop > 1 THEN 1 TO melee
+    IF melee > 0 THEN
+        openM TO cloakT
+    ELSE
+        openD TO cloakT
+    END
+    inset TO cornX
+    IF X >= 190 THEN 381 - inset TO cornX
+    inset TO cornY
+    IF Y >= 156 THEN 313 - inset TO cornY
+    190 - X TO X_CONV
+    156 - Y TO Y_CONV
+    ANGLE_CONV TO cmdDir
+    ANGLE_CONV + 300 TO sAng
+    isr TO TIME_INT_XFER
+    1 TO TIME_INT_MASK
+
+main
+    IF trk > 0 THEN
+        GOSUB track
+    ELSE
+        GOSUB search
+    END
+GOTO main
+
+; ---------------- search ----------------
+search
+    IF clock >= nextSteer THEN GOSUB steerIdle
+    sAng + 5 TO sAng
+    IF sAng >= 360 THEN sAng - 360 TO sAng
+    sAng TO RADAR
+    RADAR TO r
+    IF r > 0 THEN GOSUB acquire
+RETURN
+
+; bisection for the lower cone edge, then the upper edge
+acquire
+    r TO pR
+    310 / r + 1 TO hw
+    IF hw > 32 THEN 32 TO hw
+    X TO oX
+    Y TO oY
+    X * 16 TO oX16
+    Y * 16 TO oY16
+    clock TO oT
+    sAng + 360 TO hi
+    hi - hw - hw - 1 TO lo
+    r TO edgeR
+    WHILE hi - lo > 1 DO
+        hi + lo / 2 TO mid
+        mid TO RADAR
+        RADAR TO r
+        GOSUB gate
+        IF ok > 0 THEN
+            mid TO hi
+            r TO edgeR
+        ELSE
+            mid TO lo
+        END
+    END
+    hi TO edgeL
+    GOSUB findU
+    edgeL + edgeU / 2 MOD 360 TO bear
+    edgeR TO rng
+    GOSUB toPos
+    0 TO miss
+    bear TO pB
+    rng TO pR
+    IF cont > 0 THEN
+        0 TO cont
+        IF trk > 0 THEN
+            oT - tT TO a
+            IF a <= reGap THEN
+                IF a > 0 THEN GOSUB filt
+                oT TO lastSeen
+                RETURN
+            END
+        END
+    END
+    fX16 TO tX16
+    fY16 TO tY16
+    oT TO tT TO lastSeen
+    0 TO vX64 TO vY64 TO wq TO hp
+    3277 TO wv
+    1 TO nFix TO trk
+RETURN
+
+findU
+    edgeL + hw + hw TO s
+    s TO RADAR
+    RADAR TO r
+    GOSUB gate
+    IF ok > 0 THEN
+        s + 1 TO RADAR
+        RADAR TO r
+        GOSUB gate
+        IF ok > 0 THEN
+            s + 2 TO edgeU
+        ELSE
+            s TO edgeU
+        END
+    ELSE
+        s - 2 TO edgeU
+    END
+RETURN
+
+gate
+    0 TO ok
+    IF r > 0 THEN
+        r - pR TO e
+        IF e < 0 THEN 0 - e TO e
+        IF e <= gateW THEN 1 TO ok
+    END
+RETURN
+
+toPos
+    bear TO ANGLE_CONV
+    rng * 16 TO DIST_CONV
+    oX16 + X_CONV TO fX16
+    oY16 + Y_CONV TO fY16
+RETURN
+
+waitTick
+    clock TO wt
+    WHILE clock = wt DO
+        wt TO wt
+    END
+    X TO oX
+    Y TO oY
+    X * 16 TO oX16
+    Y * 16 TO oY16
+    clock TO oT
+RETURN
+
+; ---------------- tracking ----------------
+track
+    GOSUB waitTick
+    oT - tT TO dt
+    vX64 * dt / 4 + tX16 - oX16 TO X_CONV
+    vY64 * dt / 4 + tY16 - oY16 TO Y_CONV
+    ANGLE_CONV TO pB
+    DIST_CONV / 16 TO pR
+    IF pR < 1 THEN 1 TO pR
+    GOSUB fixInc
+    IF fixOK > 0 THEN
+        edgeL + hw MOD 360 TO bear
+        edgeR TO rng
+        GOSUB toPos
+        GOSUB filt
+        0 TO miss
+        oT TO lastSeen
+    ELSE
+        miss + 1 TO miss
+        GOSUB reseek
+    END
+    IF trk = 0 THEN RETURN
+    IF SHOT = 0 THEN GOSUB fireCtl
+    IF clock >= nextSteer THEN GOSUB steerTrk
+RETURN
+
+fixInc
+    0 TO fixOK
+    310 / pR + 1 TO hw
+    IF hw > 32 THEN 32 TO hw
+    pB + 360 - hw TO s
+    s TO RADAR
+    RADAR TO r
+    GOSUB gate
+    IF ok > 0 THEN
+        s TO edgeL
+        r TO edgeR
+        4 TO k
+        WHILE k > 0 DO
+            edgeL - 1 TO s
+            s TO RADAR
+            RADAR TO r
+            GOSUB gate
+            IF ok > 0 THEN
+                s TO edgeL
+                r TO edgeR
+                k - 1 TO k
+            ELSE
+                -1 TO k
+            END
+        END
+    ELSE
+        5 TO k
+        WHILE k > 0 DO
+            s + 1 TO s
+            s TO RADAR
+            RADAR TO r
+            GOSUB gate
+            IF ok > 0 THEN
+                s TO edgeL
+                r TO edgeR
+                -1 TO k
+            ELSE
+                k - 1 TO k
+            END
+        END
+    END
+    IF k < 0 THEN 1 TO fixOK
+RETURN
+
+; turn-aware alpha-beta filter: positions 1/16 m, velocity 1/64 m/tick, turn rate wq 1/1024 rad/tick
+filt
+    oT - tT TO dt
+    IF dt < 1 THEN 1 TO dt
+    0 TO useT
+    IF nFix >= 5 THEN
+        IF wq > 3 THEN 1 TO useT
+        IF wq < -3 THEN 1 TO useT
+    END
+    IF useT > 0 THEN
+        vY64 / 4 * wq / 256 * dt / 2 TO fx
+        vX64 / 4 * wq / 256 * dt / 2 TO fy
+        vX64 - fx * dt / 4 + tX16 TO pX16
+        vY64 + fy * dt / 4 + tY16 TO pY16
+    ELSE
+        vX64 * dt / 4 + tX16 TO pX16
+        vY64 * dt / 4 + tY16 TO pY16
+    END
+    fX16 - pX16 TO a
+    fY16 - pY16 TO b
+    IF a > 1000 THEN 1000 TO a
+    IF a < -1000 THEN -1000 TO a
+    IF b > 1000 THEN 1000 TO b
+    IF b < -1000 THEN -1000 TO b
+    nFix + 1 TO nFix
+    IF useT > 0 THEN
+        vY64 / 4 * wq / 256 * dt TO fx
+        vX64 / 4 * wq / 256 * dt TO fy
+        vX64 - fx TO vX64
+        vY64 + fy TO vY64
+    END
+    IF nFix = 2 THEN
+        a + pX16 TO tX16
+        b + pY16 TO tY16
+        a * 4 / dt + vX64 TO vX64
+        b * 4 / dt + vY64 TO vY64
+    ELSE
+        IF nFix = 3 THEN
+            a * 5 / 6 + pX16 TO tX16
+            b * 5 / 6 + pY16 TO tY16
+            a * 2 / dt + vX64 TO vX64
+            b * 2 / dt + vY64 TO vY64
+        ELSE
+            a * 4 / 5 + pX16 TO tX16
+            b * 4 / 5 + pY16 TO tY16
+            a * 8 / 5 / dt + vX64 TO vX64
+            b * 8 / 5 / dt + vY64 TO vY64
+        END
+    END
+    IF vX64 > 270 THEN 270 TO vX64
+    IF vX64 < -270 THEN -270 TO vX64
+    IF vY64 > 270 THEN 270 TO vY64
+    IF vY64 < -270 THEN -270 TO vY64
+    oT TO tT
+    IF nFix >= 3 THEN GOSUB turnUpd
+RETURN
+
+; heading change between successive velocity estimates -> smoothed turn rate and its variance
+turnUpd
+    vX64 / 4 TO ux
+    vY64 / 4 TO uy
+    ux * ux TO s2
+    uy * uy + s2 TO s2
+    IF s2 < 256 THEN
+        0 TO hp
+        RETURN
+    END
+    IF hp > 0 THEN
+        pvX * uy TO cr
+        pvY * ux TO e
+        cr - e TO cr
+        IF cr > 500 THEN 500 TO cr
+        IF cr < -500 THEN -500 TO cr
+        s2 / 16 TO e
+        cr * 64 / e / dt - wq TO e
+        IF e > 160 THEN 160 TO e
+        IF e < -160 THEN -160 TO e
+        e * e / 16 - wv / 10 * 3 + wv TO wv
+        e * 3 / 10 + wq TO wq
+    END
+    ux TO pvX
+    uy TO pvY
+    1 TO hp
+RETURN
+
+; predicted target position ld ticks after tT -> pX16, pY16 (gated arc or linear)
+predT
+    0 TO useT
+    IF nFix >= 5 THEN
+        IF wv < gateV THEN
+            IF wq > 3 THEN 1 TO useT
+            IF wq < -3 THEN 1 TO useT
+        END
+    END
+    IF useT > 0 THEN
+        vX64 TO X_CONV
+        vY64 TO Y_CONV
+        ANGLE_CONV TO hd
+        DIST_CONV TO sp
+        ld * wq / 18 TO e
+        IF e > 150 THEN 150 TO e
+        IF e < -150 THEN -150 TO e
+        e * e / 788 TO b
+        sp * ld / 4 TO a
+        a / 10 * b / 10 TO b
+        a - b TO a
+        ld * wq / 36 + hd + 720 MOD 360 TO ANGLE_CONV
+        a TO DIST_CONV
+        X_CONV + tX16 TO pX16
+        Y_CONV + tY16 TO pY16
+    ELSE
+        vX64 * ld / 4 + tX16 TO pX16
+        vY64 * ld / 4 + tY16 TO pY16
+    END
+RETURN
+
+; scan a widening fan around the predicted bearing after a miss
+reseek
+    0 TO k
+    WHILE k < 25 DO
+        pB + k + 360 TO s
+        s TO RADAR
+        RADAR TO r
+        GOSUB gate
+        IF ok > 0 THEN GOTO reFound
+        IF k > 0 THEN
+            pB - k + 360 TO s
+            s TO RADAR
+            RADAR TO r
+            GOSUB gate
+            IF ok > 0 THEN GOTO reFound
+        END
+        k + 6 TO k
+    END
+    IF miss > 4 THEN GOSUB dropTrk
+RETURN
+reFound
+    s MOD 360 TO sAng
+    r TO pR
+    1 TO cont
+    GOSUB acquire
+RETURN
+
+dropTrk
+    0 TO trk
+    0 TO lostNear
+    IF pR < 170 THEN
+        1 TO lostNear
+        IF s2 < fastS2 THEN 1 TO cs
+    END
+    IF pR < cloakNear THEN
+        clock + lostCloak TO a
+        IF a > cloakT THEN a TO cloakT
+    END
+RETURN
+
+; ---------------- fire control ----------------
+fireCtl
+    IF miss > 0 THEN RETURN
+    IF nFix < 3 THEN RETURN
+    pR / 18 + 1 TO fl
+    0 TO tries
+fireIt
+    clock TO fT0
+    clock - tT + fl TO ld
+    GOSUB predT
+    IF pX16 < 80 THEN 80 TO pX16
+    IF pX16 > 6016 THEN 6016 TO pX16
+    IF pY16 < 80 THEN 80 TO pY16
+    IF pY16 > 4928 THEN 4928 TO pY16
+    pX16 + 8 / 16 - X TO X_CONV
+    pY16 + 8 / 16 - Y TO Y_CONV
+    DIST_CONV / 18 + 1 TO a
+    IF tries < 3 THEN
+        tries + 1 TO tries
+        IF a <> fl THEN
+            a TO fl
+            GOTO fireIt
+        END
+        IF clock <> fT0 THEN GOTO fireIt
+    END
+    IF DIST_CONV < 24 THEN RETURN
+    ANGLE_CONV TO AIM
+    DIST_CONV TO SHOT
+RETURN
+
+; ---------------- steering ----------------
+steerIdle
+    clock + 8 TO nextSteer
+    IF melee > 0 THEN GOTO perch
+    19 TO spdO
+    9 TO spdC
+    IF lastSeen = 0 THEN
+        IF clock > openD THEN 1 TO cs
+    END
+    clock - lastSeen TO a
+    IF lostNear > 0 THEN a - 340 TO a
+    IF a > patrolD THEN GOTO wayPt
+    0 TO patrol
+    190 - X TO X_CONV
+    156 - Y TO Y_CONV
+    ANGLE_CONV TO cmdDir
+    IF DIST_CONV < 50 THEN 9 TO spdO
+RETURN
+
+; quadrant patrol so corner campers outside radar range get found
+wayPt
+    IF patrol = 0 THEN
+        1 TO patrol
+        0 TO wpI
+        IF X >= 190 THEN 1 TO wpI
+        IF Y >= 156 THEN 3 - wpI TO wpI
+        clock TO wpT
+    END
+    GOSUB wpXY
+    clock - wpT TO a
+    IF DIST_CONV < 35 THEN 999 TO a
+    IF a > 130 THEN
+        wpI + 1 MOD 4 TO wpI
+        clock TO wpT
+        GOSUB wpXY
+    END
+    ANGLE_CONV TO cmdDir
+RETURN
+
+wpXY
+    65 TO fx
+    IF wpI = 1 THEN 316 TO fx
+    IF wpI = 2 THEN 316 TO fx
+    65 TO fy
+    IF wpI >= 2 THEN 248 TO fy
+    fx - X TO X_CONV
+    fy - Y TO Y_CONV
+RETURN
+
+steerTrk
+    clock + 3 TO nextSteer
+    IF melee > 0 THEN GOTO perch
+    tX16 + 8 / 16 - X TO fx
+    tY16 + 8 / 16 - Y TO fy
+    fx * 64 / pR TO ux
+    fy * 64 / pR TO uy
+    pR - wantFar TO e
+    IF wantC > 0 THEN pR - wantNear TO e
+    IF e > 64 THEN 64 TO e
+    IF e < -64 THEN -64 TO e
+    ux * e / 64 TO fx
+    uy * e / 64 TO fy
+    0 - uy * orbit * 56 / 64 + fx TO fx
+    ux * orbit * 56 / 64 + fy TO fy
+    IF X < 60 THEN 60 - X * 2 + fx TO fx
+    IF X > 321 THEN
+        X - 321 * 2 TO a
+        fx - a TO fx
+    END
+    IF Y < 60 THEN 60 - Y * 2 + fy TO fy
+    IF Y > 253 THEN
+        Y - 253 * 2 TO a
+        fy - a TO fy
+    END
+    fx TO X_CONV
+    fy TO Y_CONV
+    ANGLE_CONV TO cmdDir
+    19 TO spdO
+    9 TO spdC
+    wantNear + 55 TO a
+    IF pR > a THEN
+        IF FUEL > 1400 THEN 19 TO spdC
+    END
+    IF clock - hitT < 14 THEN 19 TO spdC
+RETURN
+
+perch
+    X - cornX TO X_CONV
+    Y - cornY TO Y_CONV
+    DIST_CONV - perchR * 4 TO a
+    IF a > 84 THEN 84 TO a
+    IF a < -78 THEN -78 TO a
+    90 + a + ANGLE_CONV + 720 MOD 360 TO cmdDir
+    9 TO spdO TO spdC
+    IF DIST_CONV > 28 THEN 19 TO spdO TO spdC
+    IF clock - hitT < 10 THEN 19 TO spdO TO spdC
+RETURN
+
+; ---------------- clock interrupt ----------------
+isr
+    clock + 1 TO clock
+    turnT - 1 TO turnT
+    IF turnT <= 0 THEN
+        0 - orbit TO orbit
+        25 TO RANDOM
+        RANDOM + 8 TO turnT
+    END
+    IF DAMAGE <> lastDmg THEN
+        DAMAGE - lastDmg TO iTmp
+        DAMAGE TO lastDmg
+        clock TO hitT
+        0 - orbit TO orbit
+        IF melee > 0 THEN
+            IF iTmp < 10 THEN
+                clock + splashC TO iTmp
+            ELSE
+                clock + hitCloakM TO iTmp
+            END
+        ELSE
+            clock + hitCloak TO iTmp
+        END
+        IF iTmp > cloakT THEN iTmp TO cloakT
+    END
+    IF NUM_ROBOTS <> lastPop THEN
+        NUM_ROBOTS TO lastPop
+        0 TO trk
+        IF NUM_ROBOTS < 2 THEN 0 TO melee
+    END
+    0 TO wantC
+    IF clock <= cloakT THEN 1 TO wantC
+    IF trk > 0 THEN
+        IF melee > 0 THEN
+            IF pR < cloakNearM THEN 1 TO wantC
+        ELSE
+            IF pR < cloakNear THEN 1 TO wantC
+        END
+    ELSE
+        IF cs > 0 THEN
+            IF melee = 0 THEN
+                IF FUEL > idleRes THEN 1 TO wantC
+            END
+        END
+    END
+    IF wantC > 0 THEN
+        IF trk > 0 THEN
+            IF s2 > fastS2 THEN
+                IF clock > cloakT THEN
+                    strobe - 1 TO strobe
+                    IF strobe <= 0 THEN
+                        0 TO wantC
+                        2 TO RANDOM
+                        RANDOM + 2 TO strobe
+                    END
+                END
+            END
+        END
+    END
+    IF FUEL < fuelRes THEN 0 TO wantC
+    IF wantC > 0 THEN
+        1 TO CLOAK
+        spdC TO SPEED
+    ELSE
+        0 TO CLOAK
+        spdO TO SPEED
+    END
+    IF FUEL < 45 THEN 9 TO SPEED
+    cmdDir TO DIRECTION
+ENDINT
