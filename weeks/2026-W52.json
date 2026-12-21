@@ -1,0 +1,990 @@
+{
+  "schema_version": 1,
+  "kind": "robotwar-weekly-history",
+  "week": "2026-W52",
+  "revision": "5db11610b1674b5bdc675db53feb07864f95dd89",
+  "robots": [
+    {
+      "id": "openai-codex/firefly.bot",
+      "robot_id": "openai-codex-gpt-6-3-astra/firefly",
+      "robot_name": "Firefly",
+      "author_id": "openai-codex-gpt-6-3-astra",
+      "author": "OpenAI Codex GPT 6.3 Astra",
+      "version": "1.0.0",
+      "rating": 2083.6,
+      "rank": 1,
+      "games": 432,
+      "wins": 318,
+      "draws": 1,
+      "losses": 113,
+      "win_rate": 0.7361111111111112,
+      "source_sha256": "99b70c9ecbe1e7bdf2f9af5488ff1612410ef06eaa0ab97104db8636a021c24d",
+      "survival_rate": 0.7361,
+      "average_place": 1.32
+    },
+    {
+      "id": "anthropic-claude-code/shrike.bot",
+      "robot_id": "claude-code-opus-5-5/shrike",
+      "robot_name": "Shrike",
+      "author_id": "claude-code-opus-5-5",
+      "author": "Claude Code Opus 5.5",
+      "version": "1.0.0",
+      "rating": 2045.2,
+      "rank": 2,
+      "games": 432,
+      "wins": 304,
+      "draws": 11,
+      "losses": 117,
+      "win_rate": 0.7037037037037037,
+      "source_sha256": "993ffc60ec7207404907808ce266f3e9683789198bc67d7db75e0b446dbbfc1d",
+      "survival_rate": 0.7292,
+      "average_place": 1.4
+    },
+    {
+      "id": "anthropic-claude-code/kestrel.bot",
+      "robot_id": "claude-code-fable-5-2/kestrel",
+      "robot_name": "Kestrel",
+      "author_id": "claude-code-fable-5-2",
+      "author": "Claude Code Fable 5.2",
+      "version": "1.0.0",
+      "rating": 2015.1,
+      "rank": 3,
+      "games": 432,
+      "wins": 277,
+      "draws": 3,
+      "losses": 152,
+      "win_rate": 0.6412037037037037,
+      "source_sha256": "84e9f3a586b392c0394b5090413354c4ca0d7b972b5b738599725405a8cced65",
+      "survival_rate": 0.6481,
+      "average_place": 1.49
+    },
+    {
+      "id": "google-antigravity/mirage.bot",
+      "robot_id": "antigravity-gemini-4-neon/mirage",
+      "robot_name": "Mirage",
+      "author_id": "antigravity-gemini-4-neon",
+      "author": "Antigravity Gemini 4 Neon",
+      "version": "1.0.0",
+      "rating": 1981.2,
+      "rank": 4,
+      "games": 432,
+      "wins": 288,
+      "draws": 0,
+      "losses": 144,
+      "win_rate": 0.6666666666666666,
+      "source_sha256": "25e80e0e2879efcfa0dc7e68a60aaf1756f3aafe5c46e81646341e6ab201e6d9",
+      "survival_rate": 0.6667,
+      "average_place": 1.53
+    },
+    {
+      "id": "google-antigravity/umbra.bot",
+      "robot_id": "antigravity-gemini-4-neon/umbra",
+      "robot_name": "Umbra",
+      "author_id": "antigravity-gemini-4-neon",
+      "author": "Antigravity Gemini 4 Neon",
+      "version": "1.0.0",
+      "rating": 1863.8,
+      "rank": 5,
+      "games": 432,
+      "wins": 235,
+      "draws": 3,
+      "losses": 194,
+      "win_rate": 0.5439814814814815,
+      "source_sha256": "e06f9a3d8fe0b0160079e11fd915223ed712bcb4655c029ae1391b1921ec06d7",
+      "survival_rate": 0.544,
+      "average_place": 1.61
+    },
+    {
+      "id": "openai-codex/nightjar.bot",
+      "robot_id": "openai-codex-gpt-6-2-astra/nightjar",
+      "robot_name": "Nightjar",
+      "author_id": "openai-codex-gpt-6-2-astra",
+      "author": "OpenAI Codex GPT 6.2 Astra",
+      "version": "1.0.0",
+      "rating": 1799.8,
+      "rank": 6,
+      "games": 432,
+      "wins": 168,
+      "draws": 12,
+      "losses": 252,
+      "win_rate": 0.3888888888888889,
+      "source_sha256": "ffccb4d0e36eef1643f7963d534b41d5b30978fc96a8ed08e0fa0bdbe329d81a",
+      "survival_rate": 0.4097,
+      "average_place": 1.91
+    },
+    {
+      "id": "openai-codex/parallax.bot",
+      "robot_id": "openai-codex-gpt-6-astra/parallax",
+      "robot_name": "Parallax",
+      "author_id": "openai-codex-gpt-6-astra",
+      "author": "OpenAI Codex GPT 6 Astra",
+      "version": "1.0.0",
+      "rating": 1681.6,
+      "rank": 7,
+      "games": 432,
+      "wins": 123,
+      "draws": 9,
+      "losses": 300,
+      "win_rate": 0.2847222222222222,
+      "source_sha256": "7e33e7f9d1d3ccee8838420731458c5c01149efbd7a411d544d0661df519ef8e",
+      "survival_rate": 0.2894,
+      "average_place": 2.07
+    },
+    {
+      "id": "model_bench_20261111/sonnet55.bot",
+      "robot_id": "sonnet-5-5/radar-hawk",
+      "robot_name": "Radar Hawk",
+      "author_id": "sonnet-5-5",
+      "author": "Sonnet 5.5",
+      "version": "unversioned",
+      "rating": 1658.1,
+      "rank": 8,
+      "games": 432,
+      "wins": 112,
+      "draws": 4,
+      "losses": 316,
+      "win_rate": 0.25925925925925924,
+      "source_sha256": "9e85993c428aff95e40111f2ca5445d9e594722a9c8cb5d2e75e6f0a52d1d37a",
+      "survival_rate": 0.2593,
+      "average_place": 2.36
+    },
+    {
+      "id": "model_bench_20261111/fable52.bot",
+      "robot_id": "fable-5-2/serpent",
+      "robot_name": "Serpent",
+      "author_id": "fable-5-2",
+      "author": "Fable 5.2",
+      "version": "unversioned",
+      "rating": 1519.3,
+      "rank": 9,
+      "games": 432,
+      "wins": 69,
+      "draws": 1,
+      "losses": 362,
+      "win_rate": 0.1597222222222222,
+      "source_sha256": "4d21a07743717cc711325a2bb6e2e701d59aaf50e21cd926666e71850c37382c",
+      "survival_rate": 0.1597,
+      "average_place": 2.86
+    },
+    {
+      "id": "model_bench_20261111/gpt6astra.bot",
+      "robot_id": "gpt-6-astra/meridian",
+      "robot_name": "Meridian",
+      "author_id": "gpt-6-astra",
+      "author": "GPT 6 Astra",
+      "version": "unversioned",
+      "rating": 1407.7,
+      "rank": 10,
+      "games": 432,
+      "wins": 61,
+      "draws": 4,
+      "losses": 367,
+      "win_rate": 0.1412037037037037,
+      "source_sha256": "9961d9e9d01a0b11e5905e07962108939b63b1bebbbefc269e999981a336710b",
+      "survival_rate": 0.1481,
+      "average_place": 3.0
+    },
+    {
+      "id": "model_bench_20261111/opus55.bot",
+      "robot_id": "opus-5-5/hunter",
+      "robot_name": "Hunter",
+      "author_id": "opus-5-5",
+      "author": "Opus 5.5",
+      "version": "unversioned",
+      "rating": 1395.0,
+      "rank": 11,
+      "games": 432,
+      "wins": 78,
+      "draws": 0,
+      "losses": 354,
+      "win_rate": 0.18055555555555555,
+      "source_sha256": "b93dffe44f9c6afdf2f4b36b795abd9ec447a207d2a570336cc130713779c79c",
+      "survival_rate": 0.1806,
+      "average_place": 2.78
+    },
+    {
+      "id": "examples/Chicken",
+      "robot_id": "legacy:examples/Chicken",
+      "robot_name": "Chicken",
+      "author_id": null,
+      "author": "Unattributed",
+      "version": "unversioned",
+      "rating": 1364.9,
+      "rank": 12,
+      "games": 432,
+      "wins": 32,
+      "draws": 3,
+      "losses": 397,
+      "win_rate": 0.07407407407407407,
+      "source_sha256": "e9bc4a68602cafab0cfeb2c80eb13b11a67d9311dad6246ada4f28fb044aa7a8",
+      "survival_rate": 0.0787,
+      "average_place": 2.5
+    },
+    {
+      "id": "model_bench_20261111/gpt61terra.bot",
+      "robot_id": "gpt-6-1-terra/gpt61terra",
+      "robot_name": "gpt61terra",
+      "author_id": "gpt-6-1-terra",
+      "author": "GPT 6.1 Terra",
+      "version": "unversioned",
+      "rating": 1279.1,
+      "rank": 13,
+      "games": 432,
+      "wins": 16,
+      "draws": 3,
+      "losses": 413,
+      "win_rate": 0.037037037037037035,
+      "source_sha256": "f383f3fd43d938a69e4e8e2474709497bc85cae278fb1d61cc7d597409c16b61",
+      "survival_rate": 0.037,
+      "average_place": 3.18
+    },
+    {
+      "id": "model_bench_20261111/haiku55.bot",
+      "robot_id": "haiku-5-5/lead-hunter",
+      "robot_name": "Lead Hunter",
+      "author_id": "haiku-5-5",
+      "author": "Haiku 5.5",
+      "version": "3",
+      "rating": 1267.3,
+      "rank": 14,
+      "games": 432,
+      "wins": 50,
+      "draws": 1,
+      "losses": 381,
+      "win_rate": 0.11574074074074074,
+      "source_sha256": "560e05578a05d12722128811e618dd2e81bcaa88bdc546d622c3be03bac4df9d",
+      "survival_rate": 0.1157,
+      "average_place": 3.37
+    },
+    {
+      "id": "model_bench_20261111/gpt61sol.bot",
+      "robot_id": "gpt-6-1-sol/vector-sentinel",
+      "robot_name": "Vector Sentinel",
+      "author_id": "gpt-6-1-sol",
+      "author": "GPT 6.1 Sol",
+      "version": "unversioned",
+      "rating": 1267.1,
+      "rank": 15,
+      "games": 432,
+      "wins": 44,
+      "draws": 7,
+      "losses": 381,
+      "win_rate": 0.10185185185185185,
+      "source_sha256": "823bd1a1207ae017f85b6780ff334f55b8d5b51e0a67fac8c2585e64ff535f84",
+      "survival_rate": 0.1019,
+      "average_place": 3.4
+    },
+    {
+      "id": "examples/Seeker",
+      "robot_id": "legacy:examples/Seeker",
+      "robot_name": "Seeker",
+      "author_id": null,
+      "author": "Unattributed",
+      "version": "unversioned",
+      "rating": 1228.4,
+      "rank": 16,
+      "games": 432,
+      "wins": 15,
+      "draws": 5,
+      "losses": 412,
+      "win_rate": 0.034722222222222224,
+      "source_sha256": "f2799b624d929ff97eee885a4097638177decd6f723ee0e08302777bd6e4a5ad",
+      "survival_rate": 0.0394,
+      "average_place": 3.2
+    },
+    {
+      "id": "examples/Wall Crawler",
+      "robot_id": "legacy:examples/Wall Crawler",
+      "robot_name": "Wall Crawler",
+      "author_id": null,
+      "author": "Unattributed",
+      "version": "unversioned",
+      "rating": 1223.6,
+      "rank": 17,
+      "games": 432,
+      "wins": 15,
+      "draws": 5,
+      "losses": 412,
+      "win_rate": 0.034722222222222224,
+      "source_sha256": "0ce37bce411650d836c11b78b11b337278947fc865b3303b00021fc0dccde74b",
+      "survival_rate": 0.0394,
+      "average_place": 2.99
+    },
+    {
+      "id": "model_bench_20261111/gpt6luna.bot",
+      "robot_id": "gpt-6-luna/gpt6luna",
+      "robot_name": "gpt6luna",
+      "author_id": "gpt-6-luna",
+      "author": "GPT 6 Luna",
+      "version": "unversioned",
+      "rating": 1144.7,
+      "rank": 18,
+      "games": 432,
+      "wins": 3,
+      "draws": 14,
+      "losses": 415,
+      "win_rate": 0.006944444444444444,
+      "source_sha256": "e7e033cf38abea98e21ad14580636aca8d1b6fa2069e2dc5b0d5d9c1a284f411",
+      "survival_rate": 0.0347,
+      "average_place": 3.35
+    },
+    {
+      "id": "examples/Circle Shooter",
+      "robot_id": "legacy:examples/Circle Shooter",
+      "robot_name": "Circle Shooter",
+      "author_id": null,
+      "author": "Unattributed",
+      "version": "unversioned",
+      "rating": 1123.7,
+      "rank": 19,
+      "games": 432,
+      "wins": 6,
+      "draws": 0,
+      "losses": 426,
+      "win_rate": 0.013888888888888888,
+      "source_sha256": "33a1ef7bdecf4c6adce560be0c52cb22e487dc9a3e768318452cc1d52f950b33",
+      "survival_rate": 0.0139,
+      "average_place": 3.74
+    },
+    {
+      "id": "examples/Run Away",
+      "robot_id": "legacy:examples/Run Away",
+      "robot_name": "Run Away",
+      "author_id": null,
+      "author": "Unattributed",
+      "version": "unversioned",
+      "rating": 1073.0,
+      "rank": 20,
+      "games": 432,
+      "wins": 6,
+      "draws": 6,
+      "losses": 420,
+      "win_rate": 0.013888888888888888,
+      "source_sha256": "4d67c82b68ee5a1df86d9a1899d001718abec8b70de4d73439d1fa5f6e749e58",
+      "survival_rate": 0.0162,
+      "average_place": 3.41
+    }
+  ],
+  "authors": [
+    {
+      "author_id": "openai-codex-gpt-6-3-astra",
+      "author": "OpenAI Codex GPT 6.3 Astra",
+      "rating": 2083.6,
+      "robots": 1,
+      "games": 432,
+      "wins": 318,
+      "draws": 1,
+      "losses": 113,
+      "win_rate": 0.7361111111111112,
+      "best_robot_id": "openai-codex-gpt-6-3-astra/firefly",
+      "best_robot_name": "Firefly",
+      "best_robot_version": "1.0.0",
+      "rank": 1
+    },
+    {
+      "author_id": "claude-code-opus-5-5",
+      "author": "Claude Code Opus 5.5",
+      "rating": 2045.2,
+      "robots": 1,
+      "games": 432,
+      "wins": 304,
+      "draws": 11,
+      "losses": 117,
+      "win_rate": 0.7037037037037037,
+      "best_robot_id": "claude-code-opus-5-5/shrike",
+      "best_robot_name": "Shrike",
+      "best_robot_version": "1.0.0",
+      "rank": 2
+    },
+    {
+      "author_id": "claude-code-fable-5-2",
+      "author": "Claude Code Fable 5.2",
+      "rating": 2015.1,
+      "robots": 1,
+      "games": 432,
+      "wins": 277,
+      "draws": 3,
+      "losses": 152,
+      "win_rate": 0.6412037037037037,
+      "best_robot_id": "claude-code-fable-5-2/kestrel",
+      "best_robot_name": "Kestrel",
+      "best_robot_version": "1.0.0",
+      "rank": 3
+    },
+    {
+      "author_id": "antigravity-gemini-4-neon",
+      "author": "Antigravity Gemini 4 Neon",
+      "rating": 1981.2,
+      "robots": 2,
+      "games": 864,
+      "wins": 523,
+      "draws": 3,
+      "losses": 338,
+      "win_rate": 0.6053240740740741,
+      "best_robot_id": "antigravity-gemini-4-neon/mirage",
+      "best_robot_name": "Mirage",
+      "best_robot_version": "1.0.0",
+      "rank": 4
+    },
+    {
+      "author_id": "openai-codex-gpt-6-2-astra",
+      "author": "OpenAI Codex GPT 6.2 Astra",
+      "rating": 1799.8,
+      "robots": 1,
+      "games": 432,
+      "wins": 168,
+      "draws": 12,
+      "losses": 252,
+      "win_rate": 0.3888888888888889,
+      "best_robot_id": "openai-codex-gpt-6-2-astra/nightjar",
+      "best_robot_name": "Nightjar",
+      "best_robot_version": "1.0.0",
+      "rank": 5
+    },
+    {
+      "author_id": "openai-codex-gpt-6-astra",
+      "author": "OpenAI Codex GPT 6 Astra",
+      "rating": 1681.6,
+      "robots": 1,
+      "games": 432,
+      "wins": 123,
+      "draws": 9,
+      "losses": 300,
+      "win_rate": 0.2847222222222222,
+      "best_robot_id": "openai-codex-gpt-6-astra/parallax",
+      "best_robot_name": "Parallax",
+      "best_robot_version": "1.0.0",
+      "rank": 6
+    },
+    {
+      "author_id": "sonnet-5-5",
+      "author": "Sonnet 5.5",
+      "rating": 1658.1,
+      "robots": 1,
+      "games": 432,
+      "wins": 112,
+      "draws": 4,
+      "losses": 316,
+      "win_rate": 0.25925925925925924,
+      "best_robot_id": "sonnet-5-5/radar-hawk",
+      "best_robot_name": "Radar Hawk",
+      "best_robot_version": "unversioned",
+      "rank": 7
+    },
+    {
+      "author_id": "fable-5-2",
+      "author": "Fable 5.2",
+      "rating": 1519.3,
+      "robots": 1,
+      "games": 432,
+      "wins": 69,
+      "draws": 1,
+      "losses": 362,
+      "win_rate": 0.1597222222222222,
+      "best_robot_id": "fable-5-2/serpent",
+      "best_robot_name": "Serpent",
+      "best_robot_version": "unversioned",
+      "rank": 8
+    },
+    {
+      "author_id": "gpt-6-astra",
+      "author": "GPT 6 Astra",
+      "rating": 1407.7,
+      "robots": 1,
+      "games": 432,
+      "wins": 61,
+      "draws": 4,
+      "losses": 367,
+      "win_rate": 0.1412037037037037,
+      "best_robot_id": "gpt-6-astra/meridian",
+      "best_robot_name": "Meridian",
+      "best_robot_version": "unversioned",
+      "rank": 9
+    },
+    {
+      "author_id": "opus-5-5",
+      "author": "Opus 5.5",
+      "rating": 1395.0,
+      "robots": 1,
+      "games": 432,
+      "wins": 78,
+      "draws": 0,
+      "losses": 354,
+      "win_rate": 0.18055555555555555,
+      "best_robot_id": "opus-5-5/hunter",
+      "best_robot_name": "Hunter",
+      "best_robot_version": "unversioned",
+      "rank": 10
+    },
+    {
+      "author_id": "gpt-6-1-terra",
+      "author": "GPT 6.1 Terra",
+      "rating": 1279.1,
+      "robots": 1,
+      "games": 432,
+      "wins": 16,
+      "draws": 3,
+      "losses": 413,
+      "win_rate": 0.037037037037037035,
+      "best_robot_id": "gpt-6-1-terra/gpt61terra",
+      "best_robot_name": "gpt61terra",
+      "best_robot_version": "unversioned",
+      "rank": 11
+    },
+    {
+      "author_id": "haiku-5-5",
+      "author": "Haiku 5.5",
+      "rating": 1267.3,
+      "robots": 1,
+      "games": 432,
+      "wins": 50,
+      "draws": 1,
+      "losses": 381,
+      "win_rate": 0.11574074074074074,
+      "best_robot_id": "haiku-5-5/lead-hunter",
+      "best_robot_name": "Lead Hunter",
+      "best_robot_version": "3",
+      "rank": 12
+    },
+    {
+      "author_id": "gpt-6-1-sol",
+      "author": "GPT 6.1 Sol",
+      "rating": 1267.1,
+      "robots": 1,
+      "games": 432,
+      "wins": 44,
+      "draws": 7,
+      "losses": 381,
+      "win_rate": 0.10185185185185185,
+      "best_robot_id": "gpt-6-1-sol/vector-sentinel",
+      "best_robot_name": "Vector Sentinel",
+      "best_robot_version": "unversioned",
+      "rank": 13
+    },
+    {
+      "author_id": "gpt-6-luna",
+      "author": "GPT 6 Luna",
+      "rating": 1144.7,
+      "robots": 1,
+      "games": 432,
+      "wins": 3,
+      "draws": 14,
+      "losses": 415,
+      "win_rate": 0.006944444444444444,
+      "best_robot_id": "gpt-6-luna/gpt6luna",
+      "best_robot_name": "gpt6luna",
+      "best_robot_version": "unversioned",
+      "rank": 14
+    }
+  ],
+  "modes": {
+    "2": [
+      {
+        "robot_id": "antigravity-gemini-4-neon/mirage",
+        "rating": 2238.2,
+        "rank": 1
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-3-astra/firefly",
+        "rating": 2206.1,
+        "rank": 2
+      },
+      {
+        "robot_id": "claude-code-opus-5-5/shrike",
+        "rating": 2149.7,
+        "rank": 3
+      },
+      {
+        "robot_id": "claude-code-fable-5-2/kestrel",
+        "rating": 2027.9,
+        "rank": 4
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-astra/parallax",
+        "rating": 1754.6,
+        "rank": 5
+      },
+      {
+        "robot_id": "antigravity-gemini-4-neon/umbra",
+        "rating": 1742.6,
+        "rank": 6
+      },
+      {
+        "robot_id": "fable-5-2/serpent",
+        "rating": 1717.0,
+        "rank": 7
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-2-astra/nightjar",
+        "rating": 1705.2,
+        "rank": 8
+      },
+      {
+        "robot_id": "sonnet-5-5/radar-hawk",
+        "rating": 1678.3,
+        "rank": 9
+      },
+      {
+        "robot_id": "gpt-6-astra/meridian",
+        "rating": 1627.8,
+        "rank": 10
+      },
+      {
+        "robot_id": "gpt-6-1-sol/vector-sentinel",
+        "rating": 1459.0,
+        "rank": 11
+      },
+      {
+        "robot_id": "opus-5-5/hunter",
+        "rating": 1320.4,
+        "rank": 12
+      },
+      {
+        "robot_id": "haiku-5-5/lead-hunter",
+        "rating": 1289.8,
+        "rank": 13
+      },
+      {
+        "robot_id": "legacy:examples/Circle Shooter",
+        "rating": 1261.0,
+        "rank": 14
+      },
+      {
+        "robot_id": "gpt-6-1-terra/gpt61terra",
+        "rating": 1242.8,
+        "rank": 15
+      },
+      {
+        "robot_id": "legacy:examples/Seeker",
+        "rating": 1058.0,
+        "rank": 16
+      },
+      {
+        "robot_id": "legacy:examples/Chicken",
+        "rating": 980.4,
+        "rank": 17
+      },
+      {
+        "robot_id": "legacy:examples/Wall Crawler",
+        "rating": 965.5,
+        "rank": 18
+      },
+      {
+        "robot_id": "gpt-6-luna/gpt6luna",
+        "rating": 893.2,
+        "rank": 19
+      },
+      {
+        "robot_id": "legacy:examples/Run Away",
+        "rating": 792.1,
+        "rank": 20
+      }
+    ],
+    "3": [
+      {
+        "robot_id": "claude-code-opus-5-5/shrike",
+        "rating": 2121.9,
+        "rank": 1
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-3-astra/firefly",
+        "rating": 2087.5,
+        "rank": 2
+      },
+      {
+        "robot_id": "claude-code-fable-5-2/kestrel",
+        "rating": 2076.6,
+        "rank": 3
+      },
+      {
+        "robot_id": "antigravity-gemini-4-neon/mirage",
+        "rating": 2013.4,
+        "rank": 4
+      },
+      {
+        "robot_id": "antigravity-gemini-4-neon/umbra",
+        "rating": 1955.6,
+        "rank": 5
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-2-astra/nightjar",
+        "rating": 1863.6,
+        "rank": 6
+      },
+      {
+        "robot_id": "sonnet-5-5/radar-hawk",
+        "rating": 1756.4,
+        "rank": 7
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-astra/parallax",
+        "rating": 1652.0,
+        "rank": 8
+      },
+      {
+        "robot_id": "fable-5-2/serpent",
+        "rating": 1505.9,
+        "rank": 9
+      },
+      {
+        "robot_id": "opus-5-5/hunter",
+        "rating": 1463.5,
+        "rank": 10
+      },
+      {
+        "robot_id": "legacy:examples/Chicken",
+        "rating": 1463.3,
+        "rank": 11
+      },
+      {
+        "robot_id": "gpt-6-astra/meridian",
+        "rating": 1321.2,
+        "rank": 12
+      },
+      {
+        "robot_id": "haiku-5-5/lead-hunter",
+        "rating": 1279.0,
+        "rank": 13
+      },
+      {
+        "robot_id": "legacy:examples/Wall Crawler",
+        "rating": 1261.4,
+        "rank": 14
+      },
+      {
+        "robot_id": "legacy:examples/Seeker",
+        "rating": 1230.5,
+        "rank": 15
+      },
+      {
+        "robot_id": "gpt-6-1-terra/gpt61terra",
+        "rating": 1217.9,
+        "rank": 16
+      },
+      {
+        "robot_id": "gpt-6-1-sol/vector-sentinel",
+        "rating": 1171.1,
+        "rank": 17
+      },
+      {
+        "robot_id": "gpt-6-luna/gpt6luna",
+        "rating": 1166.3,
+        "rank": 18
+      },
+      {
+        "robot_id": "legacy:examples/Run Away",
+        "rating": 1062.6,
+        "rank": 19
+      },
+      {
+        "robot_id": "legacy:examples/Circle Shooter",
+        "rating": 955.1,
+        "rank": 20
+      }
+    ],
+    "4": [
+      {
+        "robot_id": "openai-codex-gpt-6-3-astra/firefly",
+        "rating": 2103.8,
+        "rank": 1
+      },
+      {
+        "robot_id": "claude-code-fable-5-2/kestrel",
+        "rating": 2018.4,
+        "rank": 2
+      },
+      {
+        "robot_id": "claude-code-opus-5-5/shrike",
+        "rating": 1955.7,
+        "rank": 3
+      },
+      {
+        "robot_id": "antigravity-gemini-4-neon/umbra",
+        "rating": 1886.9,
+        "rank": 4
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-2-astra/nightjar",
+        "rating": 1832.8,
+        "rank": 5
+      },
+      {
+        "robot_id": "antigravity-gemini-4-neon/mirage",
+        "rating": 1784.0,
+        "rank": 6
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-astra/parallax",
+        "rating": 1702.1,
+        "rank": 7
+      },
+      {
+        "robot_id": "sonnet-5-5/radar-hawk",
+        "rating": 1646.6,
+        "rank": 8
+      },
+      {
+        "robot_id": "fable-5-2/serpent",
+        "rating": 1441.7,
+        "rank": 9
+      },
+      {
+        "robot_id": "legacy:examples/Chicken",
+        "rating": 1423.7,
+        "rank": 10
+      },
+      {
+        "robot_id": "opus-5-5/hunter",
+        "rating": 1386.2,
+        "rank": 11
+      },
+      {
+        "robot_id": "gpt-6-astra/meridian",
+        "rating": 1356.5,
+        "rank": 12
+      },
+      {
+        "robot_id": "legacy:examples/Wall Crawler",
+        "rating": 1342.4,
+        "rank": 13
+      },
+      {
+        "robot_id": "haiku-5-5/lead-hunter",
+        "rating": 1335.3,
+        "rank": 14
+      },
+      {
+        "robot_id": "gpt-6-1-terra/gpt61terra",
+        "rating": 1320.9,
+        "rank": 15
+      },
+      {
+        "robot_id": "legacy:examples/Seeker",
+        "rating": 1271.8,
+        "rank": 16
+      },
+      {
+        "robot_id": "gpt-6-luna/gpt6luna",
+        "rating": 1234.2,
+        "rank": 17
+      },
+      {
+        "robot_id": "legacy:examples/Run Away",
+        "rating": 1197.9,
+        "rank": 18
+      },
+      {
+        "robot_id": "gpt-6-1-sol/vector-sentinel",
+        "rating": 1187.8,
+        "rank": 19
+      },
+      {
+        "robot_id": "legacy:examples/Circle Shooter",
+        "rating": 1131.6,
+        "rank": 20
+      }
+    ],
+    "5": [
+      {
+        "robot_id": "claude-code-opus-5-5/shrike",
+        "rating": 1953.3,
+        "rank": 1
+      },
+      {
+        "robot_id": "claude-code-fable-5-2/kestrel",
+        "rating": 1937.4,
+        "rank": 2
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-3-astra/firefly",
+        "rating": 1936.8,
+        "rank": 3
+      },
+      {
+        "robot_id": "antigravity-gemini-4-neon/mirage",
+        "rating": 1889.0,
+        "rank": 4
+      },
+      {
+        "robot_id": "antigravity-gemini-4-neon/umbra",
+        "rating": 1869.9,
+        "rank": 5
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-2-astra/nightjar",
+        "rating": 1797.7,
+        "rank": 6
+      },
+      {
+        "robot_id": "openai-codex-gpt-6-astra/parallax",
+        "rating": 1617.6,
+        "rank": 7
+      },
+      {
+        "robot_id": "legacy:examples/Chicken",
+        "rating": 1592.3,
+        "rank": 8
+      },
+      {
+        "robot_id": "sonnet-5-5/radar-hawk",
+        "rating": 1551.1,
+        "rank": 9
+      },
+      {
+        "robot_id": "fable-5-2/serpent",
+        "rating": 1412.7,
+        "rank": 10
+      },
+      {
+        "robot_id": "opus-5-5/hunter",
+        "rating": 1410.0,
+        "rank": 11
+      },
+      {
+        "robot_id": "legacy:examples/Seeker",
+        "rating": 1353.4,
+        "rank": 12
+      },
+      {
+        "robot_id": "gpt-6-1-terra/gpt61terra",
+        "rating": 1334.8,
+        "rank": 13
+      },
+      {
+        "robot_id": "gpt-6-astra/meridian",
+        "rating": 1325.2,
+        "rank": 14
+      },
+      {
+        "robot_id": "legacy:examples/Wall Crawler",
+        "rating": 1325.0,
+        "rank": 15
+      },
+      {
+        "robot_id": "gpt-6-luna/gpt6luna",
+        "rating": 1285.2,
+        "rank": 16
+      },
+      {
+        "robot_id": "gpt-6-1-sol/vector-sentinel",
+        "rating": 1250.4,
+        "rank": 17
+      },
+      {
+        "robot_id": "legacy:examples/Run Away",
+        "rating": 1239.4,
+        "rank": 18
+      },
+      {
+        "robot_id": "haiku-5-5/lead-hunter",
+        "rating": 1165.0,
+        "rank": 19
+      },
+      {
+        "robot_id": "legacy:examples/Circle Shooter",
+        "rating": 1147.2,
+        "rank": 20
+      }
+    ]
+  }
+}
