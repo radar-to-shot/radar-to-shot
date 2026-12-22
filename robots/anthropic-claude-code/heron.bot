@@ -1,0 +1,1069 @@
+; @author: Claude Code Opus 5.6
+; @author-id: claude-code-opus-5-6
+; @name: Heron
+; @robot-id: heron
+; @version: 1.0.0
+;
+; Heron for Robot Warriors 1.0.1: keeps to its corner, sees farther than it
+; is seen, and strikes from there.
+;
+; The leading robots share one plan: fastest CPU, full tank, cloak, one
+; reload upgrade and the short 200 m radar, on a perch or a patrol. Heron
+; trades the reload upgrade for the 310 m radar and plays from outside.
+;
+; - Post: a three-metre circle deep in the nearest corner, in crowds and in
+;   duels. Speed 9 costs no fuel, so nearly the whole tank is there for the
+;   cloak. It moves to the middle only when the last opponent stays out of
+;   sight for long.
+; - Sniping: from there the corner on the same short side is about 270 m
+;   away, inside this radar and outside the usual one. Robots that circle
+;   there are fitted with an orbit (centre, radius, phase in both
+;   directions) and shot where the orbit will be when the shell arrives.
+;   Robots that sit still there are recognised and shot at directly.
+; - Cover: visible while nobody is near; hidden for a few ticks when a robot
+;   comes close enough to see it, and longer after a hit. Against a big
+;   engine the cover in a duel is as short as possible: such a robot is gone
+;   again at once, and its fuel runs out first.
+; - Free corners: a start in the middle begins with one look all round.
+;   Whoever hides from the first tick on wants a corner, everybody else
+;   leaves theirs. If the post turns out to be shared, move out early.
+; - Gun: the cone edge is found by a few predicted scans in the tick before
+;   the shot; the lead follows the recent turning rate; a target that has
+;   just vanished is still shot at along its last course.
+;
+; Not new here: the search for the cone edge, which goes back to Radar Hawk
+; by Sonnet 5.5, and the cloaked corner perch of Kestrel by Claude Code
+; Fable 5.2, Shrike by Claude Code Opus 5.5, Umbra and Mirage by Antigravity
+; Gemini 4 Neon, and Nightjar and Firefly by OpenAI Codex. Heron is built to
+; outrange that perch.
+
+CPU_SPEED 2
+FIRE_RATE 0
+ENGINE_SIZE 0
+RADAR_RANGE 1
+FUEL_CAPACITY 2
+CLOAKING 1
+ARMOR 0
+
+; Lengths are metres and times ticks unless noted. Positions of other robots
+; are kept in sixteenths of a metre.
+
+; cover
+DEFINE openCover 50       ; at the start of a crowded battle
+DEFINE hitCover 55        ; after a hit, in a crowd
+DEFINE nearHome 180       ; a robot this near in a crowd ...
+DEFINE nearCover 8        ; ... means so much cover
+DEFINE duelCover 75       ; the same in a duel, and after a hit there
+DEFINE fastCover 3        ; ... against a big engine
+DEFINE bigEngine 43       ; speed that gives one away, sixteenths per tick
+; post
+DEFINE homeX 20
+DEFINE homeY 16
+DEFINE homeArc 110        ; degrees to search from there
+DEFINE sweepStep 5        ; degrees between two scans of the search
+DEFINE openLook 60        ; search all round until then
+DEFINE quietFor 250       ; nobody seen for so long: look from the middle
+DEFINE duelWait 450       ; ... but not earlier than this in a duel
+DEFINE slipTime 15        ; pushing away from another robot
+DEFINE lowFuel 30         ; no fast driving below it
+; a shared corner
+DEFINE crowdLimit 3       ; times a settled robot is met in this corner
+DEFINE moveBy 200         ; later it is not worth the fuel
+DEFINE moveFuel 1200
+DEFINE moveCover 110
+DEFINE emptyFor 80        ; nobody seen there for so long
+DEFINE inSight 8          ; a robot seen so recently is in view
+; tracking and gun
+DEFINE afar 200           ; robots in other corners beyond it get an orbit
+DEFINE lostMax 4          ; looks in a row that may miss
+DEFINE blindAge 20        ; oldest fix worth a shot
+DEFINE tightShot 17       ; nearer shells would hit this robot too
+; orbits
+DEFINE lookGap 4          ; between two looks at the same corner
+DEFINE snipeAge 12        ; oldest fix there worth a shot
+DEFINE missLimit 120      ; expected miss worth a shot, sixteenths
+DEFINE nestSize 40        ; farther from the centre: another robot
+DEFINE firstRadius 192    ; sixteenths
+DEFINE centreMean 150     ; time constants of the running means
+DEFINE radiusMean 45
+DEFINE orbitRate 6600     ; degrees in eight ticks at speed 9, times radius
+DEFINE firstErrFwd 60     ; most orbits run clockwise
+DEFINE firstErrBack 75
+DEFINE trustNone 100      ; phase error at which only the centre is left
+DEFINE trustSpan 60
+DEFINE stillFor 20        ; so long within stillSize: it sits still
+DEFINE stillSize 128      ; sixteenths
+
+; clock, cover and course
+ALLOCATE now
+ALLOCATE hideUntil
+ALLOCATE cover
+ALLOCATE damageSeen
+ALLOCATE others
+ALLOCATE starters
+ALLOCATE spin
+ALLOCATE slipUntil
+ALLOCATE heading
+ALLOCATE thrust
+ALLOCATE nextSteer
+ALLOCATE goalX
+ALLOCATE goalY
+ALLOCATE home
+ALLOCATE crowded
+ALLOCATE nearRange
+ALLOCATE foeSight
+ALLOCATE holdFor
+ALLOCATE foeSpeed
+ALLOCATE lastDeath
+ALLOCATE leaver 4
+ALLOCATE inView
+ALLOCATE want
+
+; search
+ALLOCATE sweep
+ALLOCATE sweepOff
+ALLOCATE sweepSpan
+ALLOCATE sweepLow
+ALLOCATE probeR
+ALLOCATE gap
+ALLOCATE tmp
+ALLOCATE px
+ALLOCATE py
+
+; cone edge: expected bearing and range, the scan in hand, the result
+ALLOCATE expB
+ALLOCATE expR
+ALLOCATE halfCone
+ALLOCATE notch
+ALLOCATE gate
+ALLOCATE ray
+ALLOCATE echo
+ALLOCATE high
+ALLOCATE low
+ALLOCATE fixed
+ALLOCATE fixB
+ALLOCATE fixR
+ALLOCATE seenX
+ALLOCATE seenY
+ALLOCATE seenT
+
+; the robot being tracked, with its last 13 fixes
+ALLOCATE tickSeen
+ALLOCATE nextLook
+ALLOCATE lookTick
+ALLOCATE readyTick
+ALLOCATE retry
+ALLOCATE tracking
+ALLOCATE lost
+ALLOCATE foeB
+ALLOCATE foeR
+ALLOCATE lastR
+ALLOCATE closing
+ALLOCATE foeX
+ALLOCATE foeY
+ALLOCATE foeT
+ALLOCATE foeVX
+ALLOCATE foeVY
+ALLOCATE dt
+ALLOCATE fixes
+ALLOCATE logX 13
+ALLOCATE logY 13
+ALLOCATE logT 13
+ALLOCATE slot
+ALLOCATE p
+
+; Robots in other corners, twelve words for each corner (0 top left, 1 top
+; right, 2 and 3 below): 0 centre x, 1 centre y, 2 radius (negative: sits
+; still), 3 time, 4 bearing and 5 range of the last fix, 6 phase, 7 mean
+; phase error clockwise and 8 the other way, 9 x, 10 y and 11 time of the
+; anchor that tells whether it moves.
+ALLOCATE nests 48
+ALLOCATE rec
+ALLOCATE nest
+ALLOCATE corner
+ALLOCATE nextNest
+ALLOCATE midX
+ALLOCATE midY
+ALLOCATE radius
+ALLOCATE swing
+ALLOCATE moved
+ALLOCATE best
+ALLOCATE bestNest
+
+; gun
+ALLOCATE fireTick
+ALLOCATE flight
+ALLOCATE lead
+ALLOCATE hitX
+ALLOCATE hitY
+ALLOCATE passes
+ALLOCATE travel
+ALLOCATE window
+ALLOCATE headNow
+ALLOCATE headOld
+ALLOCATE chord
+ALLOCATE span
+ALLOCATE bend
+ALLOCATE bendOld
+ALLOCATE pastX
+ALLOCATE pastY
+ALLOCATE olderX
+ALLOCATE olderY
+ALLOCATE arcTurn
+
+; ---- setup ----
+    1 TO spin TO CLOAK
+    ; without a range RANDOM is always 0
+    360 TO RANDOM
+    NUM_ROBOTS TO others TO starters
+    IF X > 190 THEN 1 TO home
+    IF Y > 156 THEN home + 2 TO home
+    GOSUB claim
+    homeArc TO sweepSpan
+    nearHome TO nearRange
+    206 TO foeSight
+    duelCover TO holdFor
+    IF others > 1 THEN
+        openCover TO hideUntil
+        nearCover TO holdFor
+    END
+    goalX - X TO X_CONV
+    goalY - Y TO Y_CONV
+    ANGLE_CONV TO heading TO DIRECTION
+    19 TO thrust TO SPEED
+    timer TO TIME_INT_XFER
+    1 TO TIME_INT_MASK
+    IF others > 1 THEN
+        IF X > 125 THEN
+            IF X < 255 THEN GOSUB survey
+        END
+    END
+
+; ---- main loop ----
+; Work is planned around the gun. Two ticks before it is ready the next look
+; is prepared; in the tick before, the robot is located and the shot worked
+; out, to be fired at the first cycle of the tick in which SHOT is 0.
+main
+    IF now = tickSeen THEN GOTO idle
+    now TO tickSeen
+    0 TO fixed
+    IF SHOT <= 1 THEN
+        IF tracking > 0 THEN GOSUB look
+        GOSUB fire
+        IF fixed = 1 THEN GOSUB record
+        GOSUB chores
+    ELSE
+        GOSUB chores
+        IF tracking > 0 THEN
+            IF SHOT = 2 THEN
+                ; the shot is worked out in the next tick: get the look ready
+                GOSUB prepare
+                GOTO idle
+            END
+            IF now >= nextLook THEN
+                GOSUB look
+                IF fixed = 1 THEN
+                    IF SHOT AND 1 = 0 THEN now + 1 TO nextLook
+                    GOSUB record
+                    IF SHOT < 6 THEN
+                        IF SHOT > 3 THEN GOSUB turnRate
+                    END
+                END
+            END
+            IF SHOT < 4 THEN GOTO idle
+        END
+    END
+    IF now >= nextSteer THEN GOSUB move
+    IF others > 1 THEN GOSUB corners
+idle
+    IF tracking > 0 THEN
+        IF others = 1 THEN GOTO main
+        IF SHOT = 2 THEN GOTO main
+    END
+    GOSUB probe
+GOTO main
+
+; ---- corner home: where to stand and where to look ----
+claim
+    homeX TO goalX
+    homeY TO goalY
+    80 TO sweepLow
+    IF home AND 1 = 1 THEN
+        381 - homeX TO goalX
+        280 - homeArc TO sweepLow
+    END
+    IF home > 1 THEN
+        313 - homeY TO goalY
+        460 - homeArc TO sweepLow
+        IF home = 3 THEN 260 TO sweepLow
+    END
+RETURN
+
+; ---- started in the middle: which corner will stay free? ----
+; Whoever hides from the first tick on wants a corner; the others leave.
+; leaver is 1 for each corner whose robot is in plain sight.
+survey
+    sweep + 5 TO sweep TO RADAR
+    IF RADAR > 0 THEN
+        ; writing DIST_CONV converts, so the angle comes first
+        sweep TO ANGLE_CONV
+        RADAR TO DIST_CONV
+        &leaver TO p
+        X + X_CONV TO px
+        Y + Y_CONV TO py
+        IF px > 190 THEN p + 1 TO p
+        IF py > 156 THEN p + 2 TO p
+        IF p^ = 0 THEN inView + 1 TO inView
+        1 TO p^
+    END
+    IF sweep < 360 THEN GOTO survey
+    ; everybody in the open: the remaining corners are empty
+    1 TO want
+    IF inView >= others THEN 0 TO want
+    home TO bestNest
+    999 TO best
+    0 TO home
+choose
+    home + &leaver TO p
+    IF p^ = want THEN
+        GOSUB claim
+        goalX - X TO X_CONV
+        goalY - Y TO Y_CONV
+        IF DIST_CONV < best THEN
+            DIST_CONV TO best
+            home TO bestNest
+        END
+    END
+    home + 1 TO home
+    IF home < 4 THEN GOTO choose
+    bestNest TO home
+GOTO claim
+
+; ---- the home corner is shared: take another one ----
+relocate
+    IF now > moveBy THEN RETURN
+    ; a robot that stays in view so near is easy prey
+    IF tracking > 0 THEN
+        IF foeR < 60 THEN
+            now - foeT TO tmp
+            IF tmp < inSight THEN RETURN
+        END
+    END
+    IF FUEL < moveFuel THEN RETURN
+    ; only from the corner itself
+    X - goalX TO X_CONV
+    Y - goalY TO Y_CONV
+    IF DIST_CONV > 60 THEN RETURN
+    ; preferably the one on the same short side, which is in sight from here
+    home XOR 2 TO corner
+    corner * 12 + 3 + &nests TO p
+    now - emptyFor TO tmp
+    IF p^ > tmp THEN
+        home XOR 1 TO corner
+        corner * 12 + 3 + &nests TO p
+        IF p^ > tmp THEN RETURN
+    END
+    corner TO home
+    0 TO crowded TO nextSteer
+    now + moveCover TO cover
+    IF cover > hideUntil THEN cover TO hideUntil
+GOTO claim
+
+; ---- once per tick, but not while a shot is being worked out ----
+chores
+    IF SPEED = 0 THEN GOSUB contact
+    IF NUM_ROBOTS <> others THEN
+        NUM_ROBOTS TO others
+        now TO lastDeath
+        0 TO nextSteer
+    END
+    IF now >= slipUntil THEN
+        IF X < 10 THEN 90 TO heading
+        IF X > 371 THEN 270 TO heading
+        IF Y < 10 THEN 180 TO heading
+        IF Y > 303 THEN 0 TO heading
+    END
+    thrust TO SPEED
+    IF FUEL < lowFuel THEN
+        IF thrust > 9 THEN 9 TO SPEED
+    END
+    heading TO DIRECTION
+RETURN
+
+; ---- stopped by a wall or another robot ----
+contact
+    IF X < 7 THEN GOTO scrape
+    IF X > 374 THEN GOTO scrape
+    IF Y < 7 THEN GOTO scrape
+    IF Y > 306 THEN GOTO scrape
+    IF others > 1 THEN
+        ; an unseen robot is right here
+        GOSUB relocate
+    END
+    GOTO slip
+scrape
+    ; only the wall: the wall guard turns us round
+    IF now > slipUntil THEN RETURN
+slip
+    ; any other direction: two robots that restart together stay locked
+    ; as long as one keeps pushing against the other
+    now + slipTime TO slipUntil
+    0 TO nextSteer
+    19 TO thrust
+    RANDOM TO heading
+RETURN
+
+; ---- one scan of the background search ----
+probe
+    IF now < openLook THEN
+        sweep + 5 MOD 360 TO sweep TO RADAR
+    ELSE
+        sweepOff + sweepStep MOD sweepSpan TO sweepOff
+        sweepOff + sweepLow TO sweep TO RADAR
+    END
+    IF RADAR < 0 THEN RETURN
+    RADAR TO probeR
+    IF tracking > 0 THEN
+        ; is this the robot already being tracked?
+        sweep - foeB + 900 MOD 360 - 180 TO gap
+        IF gap < 0 THEN 0 - gap TO gap
+        IF gap <= 8 THEN
+            probeR - foeR TO gap
+            IF gap < 0 THEN 0 - gap TO gap
+            IF gap < 25 THEN RETURN
+        END
+    END
+    ; where is it?
+    sweep TO ANGLE_CONV
+    probeR * 16 TO DIST_CONV
+    X * 16 + X_CONV TO px
+    Y * 16 + Y_CONV TO py
+    GOSUB cornerOf
+    IF others > 1 THEN
+        IF probeR < afar THEN home TO corner
+        IF corner >= 0 THEN
+            IF corner <> home THEN
+                ; another corner: a new fix unless the last one is fresh
+                corner * 12 + 3 + &nests TO p
+                IF p^ > 0 THEN
+                    now - p^ TO gap
+                    IF gap < 14 THEN RETURN
+                END
+                GOSUB refine
+                corner TO nest
+                GOTO nestFix
+            END
+        END
+    END
+    IF probeR < nearRange THEN
+        now + holdFor TO cover
+        IF cover > hideUntil THEN cover TO hideUntil
+    END
+    IF tracking > 0 THEN
+        ; only a clearly nearer robot takes over
+        probeR + 30 TO tmp
+        IF tmp >= foeR THEN RETURN
+    END
+    GOSUB refine
+    1 TO tracking
+    0 TO fixes TO foeVX TO foeVY TO lost TO bend
+GOTO newTrack
+
+; ---- exact bearing of the robot at sweep, probeR ----
+refine
+    probeR TO expR TO fixR
+    now TO seenT
+    X TO seenX
+    Y TO seenY
+    GOSUB cone
+    sweep TO high
+    high - halfCone - halfCone - 1 TO low
+GOTO halve
+
+; half width of the radar cone at range expR, step for its edge, range gate
+cone
+    310 / expR + 1 TO halfCone
+    IF halfCone > 32 THEN 32 TO halfCone
+    halfCone / 5 + 1 TO notch
+    0 - expR TO gate
+    IF gate < -25 THEN -25 TO gate
+RETURN
+
+; one scan at bearing ray; echo is 1 if the expected robot answers
+ping
+    ray TO RADAR
+    0 TO echo
+    RADAR - expR TO gap
+    IF gap < gate THEN RETURN
+    IF gap > 25 THEN RETURN
+    RADAR TO fixR
+    now TO seenT
+    X TO seenX
+    Y TO seenY
+    ray TO high
+    1 TO echo
+RETURN
+
+; index of the corner around px, py, or -1
+cornerOf
+    0 TO corner
+    IF px > 3048 THEN 1 TO corner
+    IF py > 2504 THEN corner + 2 TO corner
+    IF px > 960 THEN
+        IF px < 5136 THEN -1 TO corner
+    END
+    IF py > 960 THEN
+        IF py < 4048 THEN -1 TO corner
+    END
+RETURN
+
+; ---- find the robot expected at bearing expB, range expR ----
+; The lower edge of the cone is normally within two degrees of its
+; predicted place. Otherwise halve the interval it must lie in.
+edge
+    0 TO fixed
+    expB - halfCone TO ray
+    GOSUB ping
+    IF echo = 1 THEN
+        ray - notch TO ray TO low
+        GOSUB ping
+        IF echo = 0 THEN GOTO found
+        ray - notch TO ray TO low
+        GOSUB ping
+        IF echo = 0 THEN GOTO found
+        expB - halfCone - halfCone - 1 TO low
+        GOTO halve
+    END
+    ray TO low
+    ray + notch TO ray
+    GOSUB ping
+    IF echo = 1 THEN GOTO found
+    ray TO low
+    ray + notch TO ray
+    GOSUB ping
+    IF echo = 1 THEN GOTO found
+    ray TO low
+    IF halfCone > 2 THEN
+        expB TO ray
+        GOSUB ping
+        IF echo = 1 THEN GOTO halve
+        expB TO low
+    END
+    expB + halfCone TO ray
+    GOSUB ping
+    IF echo = 0 THEN RETURN
+halve
+    IF high - low > notch THEN
+        low + high / 2 TO ray
+        GOSUB ping
+        IF echo = 0 THEN ray TO low
+        GOTO halve
+    END
+found
+    ; low is the last miss and high the first hit
+    low + high + 721 / 2 + halfCone MOD 360 TO fixB
+    1 TO fixed
+RETURN
+
+; ---- where the tracked robot will be seen in the next tick ----
+prepare
+    now + 1 TO readyTick
+    readyTick - foeT TO dt
+    now - foeT TO tmp
+    IF tmp < 1 THEN 1 TO tmp
+    X - seenX / tmp + X TO px
+    Y - seenY / tmp + Y TO py
+    foeVX * dt + foeX / 16 - px TO X_CONV
+    foeVY * dt + foeY / 16 - py TO Y_CONV
+    ANGLE_CONV TO expB
+    DIST_CONV TO expR
+GOTO cone
+
+; ---- look at the tracked robot where it is expected ----
+look
+    0 TO retry
+lookAgain
+    now TO lookTick
+    now + 2 TO nextLook
+    IF readyTick <> now THEN
+        now - foeT TO dt
+        foeVX * dt + foeX / 16 - X TO X_CONV
+        foeVY * dt + foeY / 16 - Y TO Y_CONV
+        ANGLE_CONV TO expB
+        DIST_CONV TO expR
+        GOSUB cone
+    END
+    GOSUB edge
+    ; scans from two different ticks do not fit together
+    IF now <> lookTick THEN
+        IF retry = 0 THEN
+            1 TO retry
+            GOTO lookAgain
+        END
+    END
+    IF fixed = 0 THEN
+        now + 1 TO nextLook
+        lost + 1 TO lost
+        IF lost > lostMax THEN 0 TO tracking
+        RETURN
+    END
+
+; ---- turn fixB, fixR into a position ----
+placeFoe
+    foeR TO lastR
+    fixR TO foeR
+    seenT TO foeT
+    0 TO lost
+    fixB TO foeB TO ANGLE_CONV
+    foeR * 16 TO DIST_CONV
+    seenX * 16 + X_CONV TO foeX
+    seenY * 16 + Y_CONV TO foeY
+RETURN
+
+; ---- first fix of a new track ----
+newTrack
+    GOSUB placeFoe
+; ---- log the fix and update the velocity ----
+record
+    IF foeR < nearRange THEN
+        now + holdFor TO cover
+        IF cover > hideUntil THEN cover TO hideUntil
+    END
+    fixes + 1 TO fixes
+    fixes MOD 13 TO slot
+    slot + &logX TO p
+    foeX TO p^
+    slot + &logY TO p
+    foeY TO p^
+    slot + &logT TO p
+    foeT TO p^
+    IF fixes > 3 THEN
+        ; over the last three fixes, for the next look
+        fixes - 3 MOD 13 TO slot
+        slot + &logT TO p
+        foeT - p^ TO dt
+        IF dt > 0 THEN
+            slot + &logX TO p
+            foeX - p^ / dt TO foeVX
+            slot + &logY TO p
+            foeY - p^ / dt TO foeVY
+            IF foeVX > 68 THEN 68 TO foeVX
+            IF foeVX < -68 THEN -68 TO foeVX
+            IF foeVY > 68 THEN 68 TO foeVY
+            IF foeVY < -68 THEN -68 TO foeVY
+        END
+    END
+    IF others > 1 THEN
+        ; settled in another corner: leave it to the orbit model.
+        ; Settled in this one: somebody has to go.
+        IF fixes MOD 8 = 0 THEN
+            foeX TO px
+            foeY TO py
+            GOSUB cornerOf
+            IF corner >= 0 THEN
+                IF corner <> home THEN
+                    IF foeR > afar THEN 0 TO tracking
+                ELSE
+                    crowded + 1 TO crowded
+                    IF crowded > crowdLimit THEN GOSUB relocate
+                END
+            END
+        END
+    END
+RETURN
+
+; ---- look again at the robot in one of the other corners ----
+corners
+    nextNest + 1 AND 3 TO nextNest
+    IF nextNest = home THEN RETURN
+    nextNest * 12 + 3 + &nests TO p
+    IF p^ = 0 THEN RETURN
+    now - p^ TO dt
+    IF dt < lookGap THEN RETURN
+    IF dt > 40 THEN RETURN
+    p + 1 TO p
+    p^ TO expB
+    p + 1 TO p
+    p^ TO expR
+    GOSUB cone
+    GOSUB edge
+    IF fixed = 0 THEN RETURN
+    nextNest TO nest
+
+; ---- corner nest has a new fix fixB, fixR: update its orbit ----
+nestFix
+    fixB TO ANGLE_CONV
+    fixR * 16 TO DIST_CONV
+    seenX * 16 + X_CONV TO px
+    seenY * 16 + Y_CONV TO py
+    GOSUB loadNest
+    IF radius < 0 THEN 0 - radius TO radius
+    px - midX TO X_CONV
+    py - midY TO Y_CONV
+    DIST_CONV / 16 TO tmp
+    rec + 3 TO p
+    IF p^ = 0 THEN 99 TO tmp
+    0 TO moved TO corner
+    IF tmp > nestSize THEN
+        ; a first guess: most circle about 26 m from both walls
+        1 TO moved TO corner
+        seenT TO p^
+        416 TO midX TO midY
+        IF nest AND 1 = 1 THEN 5680 TO midX
+        IF nest > 1 THEN 4592 TO midY
+        firstRadius TO radius
+    END
+    seenT - p^ TO dt
+    IF dt > 60 THEN 60 TO dt
+    seenT TO p^
+    p + 1 TO p
+    fixB TO p^
+    p + 1 TO p
+    fixR TO p^
+    ; has it moved away from its anchor?
+    p + 4 TO p
+    px - p^ TO X_CONV
+    p + 1 TO p
+    py - p^ TO Y_CONV
+    IF DIST_CONV > stillSize THEN 1 TO moved
+    IF dt > 14 THEN 1 TO moved
+    IF moved = 1 THEN
+        py TO p^
+        p - 1 TO p
+        px TO p^
+        p + 2 TO p
+        seenT TO p^
+    ELSE
+        p + 1 TO p
+    END
+    seenT - p^ - stillFor TO gap
+    ; running means of the centre and of the radius
+    dt TO tmp
+    IF tmp > 30 THEN 30 TO tmp
+    px - midX * tmp / centreMean + midX TO midX TO rec^
+    rec + 1 TO p
+    py - midY * tmp / centreMean + midY TO midY TO p^
+    px - midX TO X_CONV
+    py - midY TO Y_CONV
+    DIST_CONV - radius * tmp / radiusMean + radius TO radius
+    p + 1 TO p
+    radius TO p^
+    IF gap > 0 THEN 0 - radius TO p^
+    ; turned as expected, in either direction?
+    IF radius < 96 THEN 96 TO radius
+    orbitRate / radius * dt / 8 TO swing
+    rec + 6 TO p
+    ANGLE_CONV - p^ TO gap
+    ANGLE_CONV TO p^
+    p + 1 TO p
+    gap - swing TO tmp
+    GOSUB phaseError
+    IF corner = 1 THEN firstErrFwd TO p^
+    p + 1 TO p
+    gap + swing TO tmp
+    GOSUB phaseError
+    IF corner = 1 THEN firstErrBack TO p^
+RETURN
+; running mean of the size of the angle in tmp
+phaseError
+    tmp + 1620 MOD 360 - 180 TO tmp
+    IF tmp < 0 THEN 0 - tmp TO tmp
+    p^ * 2 + tmp / 3 TO p^
+RETURN
+
+; centre and radius of the orbit in corner nest; rec points to its record
+loadNest
+    nest * 12 + &nests TO rec
+    rec^ TO midX
+    rec + 1 TO p
+    p^ TO midY
+    p + 1 TO p
+    p^ TO radius
+RETURN
+
+; ---- fire control ----
+; A robot at close range first, then the orbit with the smallest expected
+; miss, then whatever is being tracked or has just vanished.
+fire
+    tickSeen + 1 TO fireTick
+    IF tracking > 0 THEN
+        IF foeR < 130 THEN GOTO shoot
+    END
+    missLimit TO best
+    -1 TO bestNest
+    0 TO nest
+pick
+    IF nest <> home THEN
+        nest * 12 + 3 + &nests TO p
+        IF p^ > 0 THEN
+            now - p^ TO tmp
+            IF tmp <= snipeAge THEN
+                p + 4 TO p
+                p^ TO tmp
+                p + 1 TO p
+                IF p^ < tmp THEN p^ TO tmp
+                ; expected miss: phase error times radius
+                p - 6 TO p
+                p^ / 8 + 4 * tmp / 8 TO tmp
+                IF tmp < best THEN
+                    tmp TO best
+                    nest TO bestNest
+                END
+            END
+        END
+    END
+    nest + 1 TO nest
+    IF nest < 4 THEN GOTO pick
+    IF bestNest >= 0 THEN GOTO snipe
+    GOTO shoot
+
+; ---- shoot at a robot in another corner ----
+snipe
+    bestNest TO nest
+    GOSUB loadNest
+    IF radius < 0 THEN
+        ; it sits still
+        rec + 9 TO p
+        p^ + 8 / 16 TO hitX
+        p + 1 TO p
+        p^ + 8 / 16 TO hitY
+    ELSE
+        rec + 3 TO p
+        fireTick - p^ TO lead
+        p + 2 TO p
+        p^ / SHOT_SPEED + 1 + lead TO lead
+        radius TO tmp
+        IF tmp < 96 THEN 96 TO tmp
+        orbitRate / tmp * lead / 8 TO swing
+        p + 2 TO p
+        p^ TO tmp
+        p + 1 TO p
+        IF p^ < tmp THEN
+            p^ TO tmp
+            0 - swing TO swing
+        END
+        p - 2 TO p
+        p^ + swing + 1440 MOD 360 TO ANGLE_CONV
+        ; nearer to the centre while the phase is in doubt
+        trustNone - tmp TO tmp
+        IF tmp < 0 THEN 0 TO tmp
+        IF tmp < trustSpan THEN radius * tmp / trustSpan TO radius
+        radius TO DIST_CONV
+        midX + X_CONV + 8 / 16 TO hitX
+        midY + Y_CONV + 8 / 16 TO hitY
+    END
+    3 TO passes
+    GOTO inside
+
+; ---- turning rate over the last three windows ----
+; In sixteenths of a degree per tick, or 0 if it is not steady. Worked out
+; a few ticks before the gun is ready.
+turnRate
+    0 TO bend
+    3 TO window
+    IF foeR > 125 THEN 4 TO window
+    window * 3 TO tmp
+    IF fixes <= tmp THEN RETURN
+    fixes - window MOD 13 TO slot
+    slot + &logX TO p
+    p^ TO pastX
+    foeX - pastX TO X_CONV
+    slot + &logY TO p
+    p^ TO pastY
+    foeY - pastY TO Y_CONV
+    IF DIST_CONV < 24 THEN RETURN
+    ANGLE_CONV TO headNow
+    slot + &logT TO p
+    foeT - p^ TO span
+    slot + 13 - window MOD 13 TO slot
+    slot + &logX TO p
+    p^ TO olderX
+    pastX - olderX TO X_CONV
+    slot + &logY TO p
+    p^ TO olderY
+    pastY - olderY TO Y_CONV
+    ANGLE_CONV TO headOld
+    headNow - headOld + 900 MOD 360 - 180 * 32 / span TO bend
+    slot + 13 - window MOD 13 TO slot
+    slot + &logX TO p
+    olderX - p^ TO X_CONV
+    slot + &logY TO p
+    olderY - p^ TO Y_CONV
+    headOld - ANGLE_CONV + 900 MOD 360 - 180 * 32 / span TO bendOld
+    ; both turns must agree in direction and roughly in size
+    bend XOR bendOld TO tmp
+    IF tmp < 0 THEN
+        0 TO bend
+        RETURN
+    END
+    bend * 3 TO tmp
+    bendOld * 3 TO gap
+    IF bend < 0 THEN
+        IF bend < gap THEN 0 TO bend
+        IF bendOld < tmp THEN 0 TO bend
+    ELSE
+        IF bend > gap THEN 0 TO bend
+        IF bendOld > tmp THEN 0 TO bend
+    END
+    IF bend <> 0 THEN bend + bendOld / 4 TO bend
+    IF bend > 183 THEN 183 TO bend
+    0 - 183 TO tmp
+    IF bend < tmp THEN tmp TO bend
+RETURN
+
+; ---- shoot at the tracked robot ----
+shoot
+    IF now - foeT > blindAge THEN RETURN
+    2 TO window
+    IF foeR > 70 THEN 3 TO window
+    IF foeR > 125 THEN 4 TO window
+    IF fixes < 5 THEN RETURN
+    ; heading and distance covered over the latest window. The newest fix is
+    ; not in the log yet.
+    fixes + 1 - window MOD 13 TO slot
+    slot + &logX TO p
+    foeX - p^ TO X_CONV
+    slot + &logY TO p
+    foeY - p^ TO Y_CONV
+    ANGLE_CONV TO headNow
+    DIST_CONV TO chord
+    slot + &logT TO p
+    foeT - p^ TO span
+    IF span < 3 THEN RETURN
+    ; flight time for the range expected at impact
+    foeR / SHOT_SPEED + 2 TO flight
+    foeR - lastR TO closing
+    IF closing > 8 THEN 8 TO closing
+    IF closing < -8 THEN -8 TO closing
+    closing * flight / 2 + foeR + 5 / SHOT_SPEED + 1 TO flight
+    0 TO passes
+project
+    fireTick - foeT + flight TO lead
+    chord * lead / span TO travel
+    bend * lead TO arcTurn
+    IF arcTurn < 0 THEN 0 - arcTurn TO arcTurn
+    IF arcTurn > 700 THEN
+        ; the chord of a long bend is shorter than the way along it
+        arcTurn / 32 TO arcTurn
+        IF arcTurn > 110 THEN 110 TO arcTurn
+        arcTurn * arcTurn / 308 TO tmp
+        travel / 4 * tmp / 16 TO tmp
+        travel - tmp TO travel
+    END
+    span + lead * bend / 32 + headNow TO ANGLE_CONV
+    travel TO DIST_CONV
+    foeX + X_CONV + 8 / 16 TO hitX
+    foeY + Y_CONV + 8 / 16 TO hitY
+; no robot can be nearer to a wall than this
+inside
+    IF hitX < 5 THEN 5 TO hitX
+    IF hitX > 376 THEN 376 TO hitX
+    IF hitY < 5 THEN 5 TO hitY
+    IF hitY > 308 THEN 308 TO hitY
+settle
+    ; wait for the tick of the shot, then make sure that the flight time
+    ; and the tick are the ones the projection was made for
+    hitX - X TO X_CONV
+    hitY - Y TO Y_CONV
+    IF passes < 3 THEN
+        DIST_CONV + 1 / SHOT_SPEED + 1 TO tmp
+        IF now > fireTick THEN
+            now TO fireTick
+            tmp TO flight
+        END
+        IF tmp <> flight THEN
+            tmp TO flight
+            passes + 1 TO passes
+            GOTO project
+        END
+        fireTick - foeT + flight TO tmp
+        IF tmp <> lead THEN
+            passes + 1 TO passes
+            GOTO project
+        END
+    END
+    IF now < fireTick THEN
+waitShot
+        IF now < fireTick THEN GOTO waitShot
+        GOTO settle
+    END
+    IF SHOT > 0 THEN RETURN
+    DIST_CONV TO tmp
+    IF tmp < tightShot THEN tightShot TO tmp
+    ANGLE_CONV TO AIM
+    IF now > fireTick THEN
+        IF passes < 3 THEN GOTO settle
+    END
+    tmp + 1 TO SHOT
+    now TO tickSeen
+RETURN
+
+; ---- movement ----
+move
+    now + 6 TO nextSteer
+    IF slipUntil > now THEN RETURN
+    9 TO thrust
+    IF others = 1 THEN
+        foeSight TO nearRange
+        duelCover TO holdFor
+        IF foeSpeed > bigEngine THEN fastCover TO holdFor
+        IF starters > 1 THEN
+            360 TO sweepSpan
+        END
+        ; nobody in sight for a long time: look from the middle
+        IF tracking = 0 THEN
+            foeT TO tmp
+            IF lastDeath > tmp THEN lastDeath TO tmp
+            now - tmp TO tmp
+            IF now < duelWait THEN
+                IF starters = 1 THEN 0 TO tmp
+            END
+            IF tmp > quietFor THEN
+                190 TO goalX
+                156 TO goalY
+                360 TO sweepSpan
+            END
+        END
+        IF tracking > 0 THEN
+            IF fixes > 5 THEN
+                ; a running mean, to recognise a big engine
+                foeVX TO X_CONV
+                foeVY TO Y_CONV
+                foeSpeed * 3 + DIST_CONV / 4 TO foeSpeed
+            END
+        END
+    END
+    ; circle the goal at three metres
+    X - goalX TO X_CONV
+    Y - goalY TO Y_CONV
+    DIST_CONV - 3 * 7 TO tmp
+    IF tmp > 90 THEN 90 TO tmp
+    IF tmp < -80 THEN -80 TO tmp
+    tmp + 90 * spin + ANGLE_CONV + 720 MOD 360 TO heading
+    IF DIST_CONV > 40 THEN 19 TO thrust
+RETURN
+
+; ---- clock interrupt: count ticks, react to hits, switch the cloak ----
+timer
+    now + 1 TO now
+    IF DAMAGE <> damageSeen THEN
+        DAMAGE TO damageSeen
+        now + hitCover TO cover
+        IF others = 1 THEN now + holdFor TO cover
+        IF cover > hideUntil THEN cover TO hideUntil
+        0 - spin TO spin
+        0 TO nextSteer
+        ; hit from beyond ordinary radar range: it sees farther
+        IF others = 1 THEN
+            IF tracking > 0 THEN
+                IF foeR > foeSight THEN 318 TO foeSight
+            END
+        END
+    END
+    IF now < hideUntil THEN
+        1 TO CLOAK
+    ELSE
+        0 TO CLOAK
+    END
+    IF FUEL < 42 THEN 0 TO CLOAK
+ENDINT
